@@ -1,0 +1,606 @@
+#include "pch.h"
+#include "MainFrm.h"
+#include "AppSettings.h"
+#include <WTLHelper.h>
+#include <DpiHelper.h>
+#include <ToolbarHelper.h>
+
+namespace {
+	// the toolbar's buttons and images; its icons are 24 x 24 at 96 DPI
+	ToolBarButtonInfo const ToolBarButtons[] = {
+		{ ID_FILE_OPENDATABASE, IDI_OPEN },
+		{ 0 },
+		{ ID_EDIT_COPY, IDI_COPY },
+		{ ID_EDIT_SELECT_ALL, IDI_SELECTALL },
+		{ 0 },
+		{ ID_EDIT_FIND, IDI_FIND },
+		{ ID_EDIT_FINDPREV, IDI_FINDPREV },
+		{ ID_EDIT_FINDNEXT, IDI_FINDNEXT },
+	};
+	int const ToolBarIconSize = 24;
+
+	// the menu items with icons (the toolbar's)
+	MenuItemData const MenuIcons[] = {
+		{ ID_FILE_OPENDATABASE, IDI_OPEN },
+		{ ID_EDIT_COPY, IDI_COPY },
+		{ ID_EDIT_SELECT_ALL, IDI_SELECTALL },
+		{ ID_EDIT_FIND, IDI_FIND },
+		{ ID_EDIT_FINDNEXT, IDI_FINDNEXT },
+		{ ID_EDIT_FINDPREV, IDI_FINDPREV },
+	};
+}
+
+BOOL CMainFrame::PreTranslateMessage(MSG* pMsg) {
+	// (the tab view: Ctrl+Tab, Ctrl+Shift+Tab, then the active page's keys)
+	if (m_Index.PreTranslateMessage(pMsg) || m_Tabs.PreTranslateMessage(pMsg))
+		return TRUE;
+	return CFrameWindowImpl<CMainFrame>::PreTranslateMessage(pMsg);
+}
+
+BOOL CMainFrame::OnIdle() {
+	auto pane = ActivePane();
+	UIEnable(ID_GO_BACK, pane && pane->HistoryPos > 0);
+	UIEnable(ID_GO_FORWARD, pane && pane->HistoryPos + 1 < (int)pane->History.size());
+	return FALSE;
+}
+
+LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
+	auto& settings = AppSettings::Get();
+	m_Dpi = DpiHelper::GetDpi(m_hWnd);
+	m_Zoom = std::clamp(settings.Zoom(), 25, 400);
+
+	CreateToolBar();
+	CreateSimpleStatusBar();
+	if (!settings.ViewStatusBar())
+		::ShowWindow(m_hWndStatusBar, SW_HIDE);
+
+	m_hWndClient = m_Splitter.Create(m_hWnd, rcDefault, nullptr, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+	m_Index.Create(m_Splitter, rcDefault, nullptr, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+	m_Tabs.Create(m_Splitter, rcDefault, nullptr, WS_CHILD | WS_VISIBLE | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+	m_Splitter.SetSplitterExtendedStyle(0);	// not proportional: the index keeps its width
+	m_Splitter.SetSplitterPanes(m_Index, m_Tabs);
+	UpdateLayout();
+	m_Splitter.SetSplitterPos(DpiHelper::Scale(std::max(120, settings.IndexWidth()), m_Dpi));
+	UpdateFonts(m_Dpi);
+
+	InitMenu(m_Dpi);
+	UIAddMenuBar(m_hWnd);
+	UISetCheck(ID_VIEW_TOOLBAR, settings.ViewToolBar());
+	UISetCheck(ID_VIEW_STATUS_BAR, settings.ViewStatusBar());
+	UISetCheck(ID_VIEW_DARKMODE, settings.DarkMode());
+
+	auto pLoop = _Module.GetMessageLoop();
+	pLoop->AddMessageFilter(this);
+	pLoop->AddIdleHandler(this);
+
+	OpenStartupDatabase();
+	return 0;
+}
+
+LRESULT CMainFrame::OnDestroy(UINT, WPARAM, LPARAM, BOOL& bHandled) {
+	// (the tabs are still there: children are destroyed after their parent hears of it)
+	auto& settings = AppSettings::Get();
+	settings.SaveWindowPosition(m_hWnd, L"MainWindow");
+	settings.IndexWidth(::MulDiv(m_Splitter.GetSplitterPos(), 96, m_Dpi));
+	settings.Zoom(m_Zoom);
+	SaveTabs();
+
+	auto pLoop = _Module.GetMessageLoop();
+	pLoop->RemoveMessageFilter(this);
+	pLoop->RemoveIdleHandler(this);
+	bHandled = FALSE;
+	return 0;
+}
+
+LRESULT CMainFrame::OnDpiChanged(UINT, WPARAM wParam, LPARAM lParam, BOOL&) {
+	UINT dpi = HIWORD(wParam);
+	int pos = m_Splitter.GetSplitterPos();
+	auto rc = reinterpret_cast<RECT const*>(lParam);
+	SetWindowPos(nullptr, rc, SWP_NOZORDER | SWP_NOACTIVATE);
+	UpdateFonts(dpi);
+	InitMenu(dpi);
+	DrawMenuBar();
+	UpdateToolBar();
+	m_Splitter.SetSplitterPos(::MulDiv(pos, dpi, m_Dpi));
+	m_Dpi = dpi;
+	return 0;
+}
+
+void CMainFrame::UpdateFonts(UINT dpi) {
+	NONCLIENTMETRICS ncm{ sizeof(ncm) };
+	if (!::SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0, dpi))
+		return;
+	CFont font;
+	font.CreateFontIndirect(&ncm.lfMessageFont);
+	m_Index.SetFont(font);
+	m_Tabs.SetFont(font);
+	for (int i = 0; i < m_Tabs.GetPageCount(); i++)
+		PaneAt(i)->SetFont(font);
+	m_Font.Attach(font.Detach());      // the old one goes now that nothing uses it
+}
+
+// the icons of the menu items, in the size of the DPI (and on the menu's background: again when the mode changes)
+void CMainFrame::InitMenu(UINT dpi) {
+	WTLHelper::InitMenu(GetMenu(), MenuIcons, _countof(MenuIcons), DpiHelper::SmallIconSize(dpi));
+}
+
+// a context menu (of the index, a page or a tab), with the icons of its commands; returns the command picked, not sent
+UINT CMainFrame::TrackMenu(HMENU hMenu, POINT pt) {
+	WTLHelper::InitMenu(hMenu, MenuIcons, _countof(MenuIcons), DpiHelper::SmallIconSize(m_Dpi));
+	return ::TrackPopupMenuEx(hMenu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x, pt.y, m_hWnd, nullptr);
+}
+
+void CMainFrame::CreateToolBar() {
+	CreateSimpleReBar(ATL_SIMPLE_REBAR_NOBORDER_STYLE);
+	m_ToolBar = ToolbarHelper::CreateAndInitToolBar(m_hWnd, ToolBarButtons, _countof(ToolBarButtons), ToolBarIconSize);
+	AddSimpleReBarBand(m_ToolBar);
+	if (!AppSettings::Get().ViewToolBar())
+		CReBarCtrl(m_hWndToolBar).ShowBand(0, FALSE);
+}
+
+// the DPI changed: the images in their new size, and the band as high as the buttons now are
+void CMainFrame::UpdateToolBar() {
+	ToolbarHelper::UpdateToolBarImages(m_ToolBar, ToolBarButtons, _countof(ToolBarButtons), ToolBarIconSize);
+	CRect rc;
+	m_ToolBar.GetItemRect(m_ToolBar.GetButtonCount() - 1, &rc);
+	REBARBANDINFO band{ sizeof(band), RBBIM_CHILDSIZE };
+	band.cxMinChild = rc.right;
+	band.cyMinChild = rc.Height();
+	CReBarCtrl(m_hWndToolBar).SetBandInfo(0, &band);
+	UpdateLayout();
+}
+
+//
+// the database
+//
+
+std::wstring CMainFrame::ExeFolder() {
+	WCHAR path[MAX_PATH];
+	::GetModuleFileName(nullptr, path, _countof(path));
+	std::wstring folder(path);
+	return folder.substr(0, folder.rfind(L'\\') + 1);
+}
+
+void CMainFrame::OpenStartupDatabase() {
+	auto& settings = AppSettings::Get();
+	auto saved = settings.DatabasePath();
+	bool ok = !saved.empty() && OpenDatabase(saved.c_str(), true);
+	if (!ok)
+		ok = OpenDatabase((ExeFolder() + L"mandb.sqlite").c_str(), true);
+	if (!ok) {
+		NewTab();       // how to get a database
+		return;
+	}
+	// the pages that were open last time, once the window has its size (the index scrolls to the active one)
+	PostMessage(WM_RESTORE_TABS);
+}
+
+LRESULT CMainFrame::OnRestoreTabs(UINT, WPARAM, LPARAM, BOOL&) {
+	auto pane = ActivePane();
+	if (!m_Db.IsOpen() || !pane)
+		return 0;
+	// a line each: name<tab>section
+	auto& settings = AppSettings::Get();
+	auto text = settings.OpenTabs();
+	int savedActive = settings.ActiveTab(), active = 0, index = 0;
+	std::vector<int> pages;
+	for (size_t start = 0; start < text.size(); index++) {
+		auto end = text.find(L'\n', start);
+		if (end == std::wstring::npos)
+			end = text.size();
+		std::wstring_view line(text.data() + start, end - start);
+		start = end + 1;
+		auto tab = line.find(L'\t');
+		if (tab == std::wstring_view::npos)
+			continue;
+		if (int id = m_Db.Resolve(line.substr(0, tab), line.substr(tab + 1))) {
+			if (index == savedActive)
+				active = (int)pages.size();
+			pages.push_back(id);
+		}
+	}
+	if (pages.empty())
+		return 0;
+	// the first in the tab there is (the start page), the others in tabs of their own
+	ShowPage(*pane, pages[0], true);
+	for (size_t i = 1; i < pages.size(); i++)
+		OpenPage(pages[i], true);
+	m_Tabs.SetActivePage(active);
+	return 0;
+}
+
+void CMainFrame::SaveTabs() {
+	std::wstring text;
+	int saved = 0, active = 0;
+	for (int i = 0; i < m_Tabs.GetPageCount(); i++) {
+		int id = PaneAt(i)->PageId;
+		auto page = id ? m_Db.GetPage(id) : std::nullopt;
+		if (!page)
+			continue;       // a start page
+		if (i == m_Tabs.GetActivePage())
+			active = saved;
+		text += page->Name + L'\t' + page->Section + L'\n';
+		saved++;
+	}
+	auto& settings = AppSettings::Get();
+	settings.OpenTabs(text);
+	settings.ActiveTab(active);
+}
+
+bool CMainFrame::OpenDatabase(PCWSTR path, bool quiet) {
+	std::wstring error;
+	if (!m_Db.Open(path, error)) {
+		if (!quiet)
+			AtlMessageBox(m_hWnd, (L"Failed to open " + std::wstring(path) + L"\n\n" + error).c_str(), IDR_MAINFRAME, MB_ICONERROR);
+		return false;
+	}
+	// the tabs' pages are of the database that was open: they go
+	m_Tabs.RemoveAllPages();
+	m_Index.SetEntries(m_Db.LoadEntries());
+	NewTab();
+	return true;
+}
+
+void CMainFrame::ShowWelcome(CPagePane& pane) {
+	std::wstring text = L"# ManBrowser\n\n";
+	if (m_Db.IsOpen()) {
+		text += L"**" + m_Db.Meta("pages") + L"** pages and **" + m_Db.Meta("aliases") + L"** aliases";
+		auto os = m_Db.Meta("os");
+		if (!os.empty())
+			text += L" from " + os;
+		text += L", built " + m_Db.Meta("created").substr(0, 10) + L".\n\n";
+		text += L"Pick a page in the index, or type part of a name in the filter (**Ctrl+L**) and press **Enter**.\n\n";
+		text += L"| Keys | |\n|---|---|\n"
+			L"| Ctrl+L | Filter the index |\n"
+			L"| Ctrl+click, middle click, Ctrl+Enter | Open the index's page in a new tab |\n"
+			L"| Ctrl+click | Open a link in a new tab |\n"
+			L"| Ctrl+T, Ctrl+W | New tab, close the tab |\n"
+			L"| Ctrl+Tab, Ctrl+Shift+Tab | Next tab, previous tab |\n"
+			L"| Ctrl+F, F3, Shift+F3 | Find in the page |\n"
+			L"| Alt+Left, Alt+Right | Back, Forward (in the tab) |\n"
+			L"| Ctrl+Plus, Ctrl+Minus, Ctrl+0 | Zoom |\n";
+		pane.Status = m_Db.Path();
+	}
+	else {
+		text += L"No man page database is open.\n\n"
+			L"Build one on Linux (WSL works) with the script in the repository's `tools` folder:\n\n"
+			L"```sh\npython3 build_mandb.py -o mandb.sqlite\n```\n\n"
+			L"Then put `mandb.sqlite` next to `ManBrowser.exe`, or open it with **File > Open Database** (**Ctrl+O**).\n";
+		pane.Status = L"No database";
+	}
+	pane.ShowText(text.c_str());
+	pane.PageId = 0;
+	if (int i = TabIndexOf(pane); i >= 0)
+		m_Tabs.SetPageTitle(i, L"Start");
+	if (&pane == ActivePane())
+		UpdateActiveTab();
+}
+
+LRESULT CMainFrame::OnOpenDatabase(WORD, WORD, HWND, BOOL&) {
+	CFileDialog dlg(TRUE, L"sqlite", nullptr, OFN_FILEMUSTEXIST | OFN_HIDEREADONLY,
+		L"Man page databases (*.sqlite)\0*.sqlite\0All files (*.*)\0*.*\0", m_hWnd);
+	if (dlg.DoModal() != IDOK)
+		return 0;
+	if (OpenDatabase(dlg.m_szFileName, false))
+		AppSettings::Get().DatabasePath(dlg.m_szFileName);
+	return 0;
+}
+
+//
+// the tabs
+//
+
+// a tab with the start page, made the active one
+CPagePane* CMainFrame::NewTab() {
+	auto pane = new CPagePane(*this);       // (deleted by its window, when the tab is closed)
+	pane->Create(m_Tabs, rcDefault, nullptr, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
+	pane->SetFont(m_Font);
+	pane->View().SetZoom(m_Zoom);
+	ShowWelcome(*pane);
+	m_Tabs.AddPage(*pane, L"Start", -1, pane);
+	return pane;
+}
+
+CPagePane* CMainFrame::PaneAt(int index) const {
+	return static_cast<CPagePane*>(m_Tabs.GetPageData(index));
+}
+
+CPagePane* CMainFrame::ActivePane() const {
+	int index = m_Tabs.IsWindow() ? m_Tabs.GetActivePage() : -1;
+	return index < 0 ? nullptr : PaneAt(index);
+}
+
+int CMainFrame::TabIndexOf(CPagePane const& pane) const {
+	for (int i = 0; i < m_Tabs.GetPageCount(); i++)
+		if (PaneAt(i) == &pane)
+			return i;
+	return -1;
+}
+
+// the last tab isn't closed: it goes back to the start page
+void CMainFrame::CloseTab(int index) {
+	if (index < 0 || index >= m_Tabs.GetPageCount())
+		return;
+	if (m_Tabs.GetPageCount() > 1) {
+		m_Tabs.RemovePage(index);
+		return;
+	}
+	auto pane = PaneAt(index);
+	pane->History.clear();
+	pane->HistoryPos = -1;
+	ShowWelcome(*pane);
+}
+
+LRESULT CMainFrame::OnTabActivated(int, LPNMHDR, BOOL&) {
+	UpdateActiveTab();
+	return 0;
+}
+
+LRESULT CMainFrame::OnTabCloseButton(int, LPNMHDR hdr, BOOL&) {
+	if (m_Tabs.GetPageCount() > 1)
+		return 0;       // the tab view closes it
+	CloseTab((int)hdr->idFrom);
+	return 1;
+}
+
+LRESULT CMainFrame::OnTabContextMenu(int, LPNMHDR hdr, BOOL&) {
+	auto cmi = reinterpret_cast<TBVCONTEXTMENUINFO*>(hdr);
+	int index = (int)cmi->hdr.idFrom;
+	bool onTab = index >= 0 && index < m_Tabs.GetPageCount();
+	CMenu menu;
+	menu.CreatePopupMenu();
+	menu.AppendMenu(MF_STRING, ID_FILE_NEWTAB, L"&New Tab\tCtrl+T");
+	if (onTab) {
+		menu.AppendMenu(MF_SEPARATOR);
+		menu.AppendMenu(MF_STRING, ID_FILE_CLOSETAB, L"&Close Tab\tCtrl+W");
+		menu.AppendMenu(MF_STRING | (m_Tabs.GetPageCount() > 1 ? 0 : MF_GRAYED), ID_TAB_CLOSEOTHERS, L"Close &Other Tabs");
+	}
+	switch (TrackMenu(menu, cmi->pt)) {
+		case ID_FILE_NEWTAB:
+			NewTab();
+			break;
+		case ID_FILE_CLOSETAB:
+			CloseTab(index);
+			break;
+		case ID_TAB_CLOSEOTHERS:
+			for (int i = m_Tabs.GetPageCount() - 1; i >= 0; i--)
+				if (i != index)
+					m_Tabs.RemovePage(i);
+			break;
+	}
+	return 0;
+}
+
+LRESULT CMainFrame::OnNewTab(WORD, WORD, HWND, BOOL&) {
+	NewTab();
+	m_Index.FocusFilter();      // what to show in it
+	return 0;
+}
+
+LRESULT CMainFrame::OnCloseTab(WORD, WORD, HWND, BOOL&) {
+	CloseTab(m_Tabs.GetActivePage());
+	return 0;
+}
+
+void CMainFrame::UpdateActiveTab() {
+	auto pane = ActivePane();
+	if (!pane)
+		return;
+	if (pane->PageId) {
+		SetWindowText((std::wstring(m_Tabs.GetPageTitle(m_Tabs.GetActivePage())) + L" - ManBrowser").c_str());
+		m_Index.SelectPage(pane->PageId);
+	}
+	else
+		SetWindowText(L"ManBrowser");
+	SetStatus(pane->Status.c_str());
+}
+
+//
+// navigation
+//
+
+void CMainFrame::ShowPage(CPagePane& pane, int pageId, bool addToHistory) {
+	auto page = m_Db.GetPage(pageId);
+	if (!page)
+		return;
+	pane.ShowPage(*page);
+	pane.PageId = pageId;
+	if (addToHistory && (pane.HistoryPos < 0 || pane.History[pane.HistoryPos] != pageId)) {
+		pane.History.resize(pane.HistoryPos + 1);
+		pane.History.push_back(pageId);
+		pane.HistoryPos = (int)pane.History.size() - 1;
+	}
+
+	auto title = page->Name + L"(" + page->Section + L")";
+	pane.Status = title;
+	if (!page->Summary.empty())
+		pane.Status += L" — " + page->Summary;
+	if (!page->Package.empty())
+		pane.Status += L"    [package: " + page->Package + L"]";
+	if (int i = TabIndexOf(pane); i >= 0)
+		m_Tabs.SetPageTitle(i, title.c_str());
+	if (&pane == ActivePane())
+		UpdateActiveTab();
+}
+
+// in the active tab, or in a new one
+void CMainFrame::OpenPage(int pageId, bool newTab) {
+	auto pane = newTab ? nullptr : ActivePane();
+	if (!pane)
+		pane = NewTab();
+	ShowPage(*pane, pageId, true);
+}
+
+void CMainFrame::OnIndexSelect(ManEntry const& entry) {
+	auto pane = ActivePane();
+	if (!pane || entry.PageId != pane->PageId)
+		OpenPage(entry.PageId, false);
+}
+
+void CMainFrame::OnIndexOpenInNewTab(ManEntry const& entry) {
+	OpenPage(entry.PageId, true);
+}
+
+bool CMainFrame::OnLinkClick(CPagePane& pane, PCWSTR url, bool newTab) {
+	std::wstring_view link(url);
+	if (link.starts_with(L"man:")) {
+		// man:NAME(SECTION)
+		auto ref = link.substr(4);
+		auto open = ref.rfind(L'(');
+		std::wstring_view name = ref, section;
+		if (open != std::wstring_view::npos && ref.ends_with(L')')) {
+			name = ref.substr(0, open);
+			section = ref.substr(open + 1, ref.size() - open - 2);
+		}
+		if (int id = m_Db.Resolve(name, section)) {
+			if (newTab)
+				OpenPage(id, true);
+			else
+				ShowPage(pane, id, true);
+		}
+		else {
+			::MessageBeep(MB_ICONWARNING);
+			SetStatus((L"No page for " + std::wstring(ref) + L" in this database").c_str());
+		}
+		return true;
+	}
+	if (link.starts_with(L"http://") || link.starts_with(L"https://") || link.starts_with(L"mailto:") || link.starts_with(L"ftp://")) {
+		::ShellExecute(m_hWnd, L"open", url, nullptr, nullptr, SW_SHOWNORMAL);
+		return true;
+	}
+	return false;       // #anchors: the view scrolls
+}
+
+void CMainFrame::OnHotLink(PCWSTR url) {
+	auto pane = ActivePane();
+	SetStatus(url ? url : pane ? pane->Status.c_str() : L"");
+}
+
+LRESULT CMainFrame::OnGoBack(WORD, WORD, HWND, BOOL&) {
+	if (auto pane = ActivePane(); pane && pane->HistoryPos > 0) {
+		pane->HistoryPos--;
+		ShowPage(*pane, pane->History[pane->HistoryPos], false);
+	}
+	return 0;
+}
+
+LRESULT CMainFrame::OnGoForward(WORD, WORD, HWND, BOOL&) {
+	if (auto pane = ActivePane(); pane && pane->HistoryPos + 1 < (int)pane->History.size()) {
+		pane->HistoryPos++;
+		ShowPage(*pane, pane->History[pane->HistoryPos], false);
+	}
+	return 0;
+}
+
+LRESULT CMainFrame::OnGoIndex(WORD, WORD, HWND, BOOL&) {
+	m_Index.FocusFilter();
+	return 0;
+}
+
+//
+// edit and view
+//
+
+bool CMainFrame::FocusIsEdit() const {
+	// RealGetWindowClass: the filter and find boxes are ATL superclasses of Edit ("ATL:...")
+	WCHAR name[16];
+	auto focus = ::GetFocus();
+	return focus && ::RealGetWindowClass(focus, name, _countof(name)) && ::_wcsicmp(name, WC_EDIT) == 0;
+}
+
+LRESULT CMainFrame::OnEditCopy(WORD, WORD, HWND, BOOL&) {
+	if (FocusIsEdit())
+		::SendMessage(::GetFocus(), WM_COPY, 0, 0);
+	else if (auto pane = ActivePane())
+		pane->View().Copy();
+	return 0;
+}
+
+LRESULT CMainFrame::OnEditSelectAll(WORD, WORD, HWND, BOOL&) {
+	if (FocusIsEdit())
+		::SendMessage(::GetFocus(), EM_SETSEL, 0, -1);
+	else if (auto pane = ActivePane())
+		pane->View().SelectAll();
+	return 0;
+}
+
+LRESULT CMainFrame::OnEditFind(WORD, WORD, HWND, BOOL&) {
+	if (auto pane = ActivePane())
+		pane->FocusFind();
+	return 0;
+}
+
+LRESULT CMainFrame::OnEditFindNext(WORD, WORD id, HWND, BOOL&) {
+	if (auto pane = ActivePane())
+		pane->FindNext(id == ID_EDIT_FINDPREV);
+	return 0;
+}
+
+LRESULT CMainFrame::OnZoom(WORD, WORD id, HWND, BOOL&) {
+	switch (id) {
+		case ID_VIEW_ZOOMIN: m_Zoom = std::min(400, m_Zoom + 10); break;
+		case ID_VIEW_ZOOMOUT: m_Zoom = std::max(25, m_Zoom - 10); break;
+		default: m_Zoom = 100; break;
+	}
+	for (int i = 0; i < m_Tabs.GetPageCount(); i++)
+		PaneAt(i)->View().SetZoom(m_Zoom);
+	return 0;
+}
+
+LRESULT CMainFrame::OnViewToolBar(WORD, WORD, HWND, BOOL&) {
+	auto& settings = AppSettings::Get();
+	bool show = !settings.ViewToolBar();
+	settings.ViewToolBar(show);
+	CReBarCtrl(m_hWndToolBar).ShowBand(0, show);
+	UISetCheck(ID_VIEW_TOOLBAR, show);
+	UpdateLayout();
+	return 0;
+}
+
+LRESULT CMainFrame::OnViewStatusBar(WORD, WORD, HWND, BOOL&) {
+	auto& settings = AppSettings::Get();
+	bool show = !settings.ViewStatusBar();
+	settings.ViewStatusBar(show);
+	::ShowWindow(m_hWndStatusBar, show ? SW_SHOWNOACTIVATE : SW_HIDE);
+	UISetCheck(ID_VIEW_STATUS_BAR, show);
+	UpdateLayout();
+	return 0;
+}
+
+LRESULT CMainFrame::OnViewDarkMode(WORD, WORD, HWND, BOOL&) {
+	auto& settings = AppSettings::Get();
+	bool dark = !settings.DarkMode();
+	settings.DarkMode(dark);
+	if (!WTLHelper::SwitchToMode(dark ? DarkModeKind::Dark : DarkModeKind::Light, m_hWnd))
+		WTLHelper::ApplyMode(m_hWnd);
+	UISetCheck(ID_VIEW_DARKMODE, dark);
+	InitMenu(m_Dpi);	// (the icons are drawn on the menu's background)
+	DrawMenuBar();
+	return 0;
+}
+
+void CMainFrame::SetStatus(PCWSTR text) {
+	if (m_hWndStatusBar)
+		::SetWindowText(m_hWndStatusBar, text);
+}
+
+LRESULT CMainFrame::OnFileExit(WORD, WORD, HWND, BOOL&) {
+	PostMessage(WM_CLOSE);
+	return 0;
+}
+
+LRESULT CMainFrame::OnAppAbout(WORD, WORD, HWND, BOOL&) {
+	std::wstring text = L"ManBrowser 0.1\nA browser for Linux man pages.\n\n";
+	if (m_Db.IsOpen()) {
+		text += L"Database: " + m_Db.Path() + L"\n";
+		text += L"Pages: " + m_Db.Meta("pages") + L", aliases: " + m_Db.Meta("aliases") + L"\n";
+		text += L"Built: " + m_Db.Meta("created") + L" by " + m_Db.Meta("generator") + L"\n";
+		auto os = m_Db.Meta("os");
+		if (!os.empty())
+			text += L"Source: " + os + L"\n";
+	}
+	else
+		text += L"No database is open.";
+	AtlMessageBox(m_hWnd, text.c_str(), L"About ManBrowser", MB_ICONINFORMATION);
+	return 0;
+}

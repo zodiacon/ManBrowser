@@ -1,0 +1,27 @@
+#pragma once
+
+#include <Settings.h>
+
+// kept under HKCU\SOFTWARE\ScorpioSoftware\ManBrowser
+class AppSettings : public Settings {
+public:
+	BEGIN_SETTINGS(AppSettings)
+		SETTING(DarkMode, 0, SettingType::Bool);
+		SETTING(ViewToolBar, 1, SettingType::Bool);
+		SETTING(ViewStatusBar, 1, SettingType::Bool);
+		SETTING(IndexWidth, 300, SettingType::Int32);	// the index pane, in DIPs
+		SETTING(Zoom, 100, SettingType::Int32);
+		SETTING_STRING(DatabasePath, L"");			// empty: mandb.sqlite next to the executable
+		SETTING_STRING(OpenTabs, L"");			// the pages of the tabs: a line each, name<tab>section
+		SETTING(ActiveTab, 0, SettingType::Int32);
+	END_SETTINGS
+
+	DEF_SETTING(DarkMode, bool)
+	DEF_SETTING(ViewToolBar, bool)
+	DEF_SETTING(ViewStatusBar, bool)
+	DEF_SETTING(IndexWidth, int)
+	DEF_SETTING(Zoom, int)
+	DEF_SETTING_STRING(DatabasePath)
+	DEF_SETTING_STRING(OpenTabs)
+	DEF_SETTING(ActiveTab, int)
+};

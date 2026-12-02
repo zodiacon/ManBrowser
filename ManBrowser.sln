@@ -1,0 +1,40 @@
+
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 18
+VisualStudioVersion = 18.0.0.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "ManBrowser", "ManBrowser\ManBrowser.vcxproj", "{5127EC2A-9BD5-43AA-8B7E-D6A9CE05311D}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "WTLHelper", "WTLHelper", "{A014C08A-AE29-40D0-A1C9-52F7BEA31A2C}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "WTLHelper", "WTLHelper\WTLHelper\WTLHelper.vcxproj", "{AE53419F-A769-4548-8E15-E311904DF7DF}"
+EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "MarkdownView", "WTLHelper\MarkdownView\MarkdownView.vcxproj", "{8D13D037-B587-442B-AD17-F42ACF5E7812}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|x64 = Debug|x64
+		Release|x64 = Release|x64
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{5127EC2A-9BD5-43AA-8B7E-D6A9CE05311D}.Debug|x64.ActiveCfg = Debug|x64
+		{5127EC2A-9BD5-43AA-8B7E-D6A9CE05311D}.Debug|x64.Build.0 = Debug|x64
+		{5127EC2A-9BD5-43AA-8B7E-D6A9CE05311D}.Release|x64.ActiveCfg = Release|x64
+		{5127EC2A-9BD5-43AA-8B7E-D6A9CE05311D}.Release|x64.Build.0 = Release|x64
+		{AE53419F-A769-4548-8E15-E311904DF7DF}.Debug|x64.ActiveCfg = Debug|x64
+		{AE53419F-A769-4548-8E15-E311904DF7DF}.Debug|x64.Build.0 = Debug|x64
+		{AE53419F-A769-4548-8E15-E311904DF7DF}.Release|x64.ActiveCfg = Release|x64
+		{AE53419F-A769-4548-8E15-E311904DF7DF}.Release|x64.Build.0 = Release|x64
+		{8D13D037-B587-442B-AD17-F42ACF5E7812}.Debug|x64.ActiveCfg = Debug|x64
+		{8D13D037-B587-442B-AD17-F42ACF5E7812}.Debug|x64.Build.0 = Debug|x64
+		{8D13D037-B587-442B-AD17-F42ACF5E7812}.Release|x64.ActiveCfg = Release|x64
+		{8D13D037-B587-442B-AD17-F42ACF5E7812}.Release|x64.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{AE53419F-A769-4548-8E15-E311904DF7DF} = {A014C08A-AE29-40D0-A1C9-52F7BEA31A2C}
+		{8D13D037-B587-442B-AD17-F42ACF5E7812} = {A014C08A-AE29-40D0-A1C9-52F7BEA31A2C}
+	EndGlobalSection
+EndGlobal

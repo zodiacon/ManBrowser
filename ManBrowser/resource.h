@@ -1,0 +1,43 @@
+//{{NO_DEPENDENCIES}}
+// ManBrowser.rc
+
+#define IDR_MAINFRAME               128
+
+#define IDI_OPEN                    201
+#define IDI_COPY                    202
+#define IDI_SELECTALL               203
+#define IDI_FIND                    204
+#define IDI_FINDNEXT                205
+#define IDI_FINDPREV                206
+
+#define IDC_FILTER                  1001
+#define IDC_TREE                    1002
+#define IDC_FIND                    1003
+#define IDC_VIEW                    1004
+
+#define ID_FILE_OPENDATABASE        32771
+#define ID_EDIT_FINDNEXT            32772
+#define ID_EDIT_FINDPREV            32773
+#define ID_VIEW_DARKMODE            32774
+#define ID_GO_BACK                  32775
+#define ID_GO_FORWARD               32776
+#define ID_GO_INDEX                 32777
+#define ID_VIEW_ZOOMIN              32778
+#define ID_VIEW_ZOOMOUT             32779
+#define ID_VIEW_ZOOMRESET           32780
+#define ID_FILE_NEWTAB              32781
+#define ID_FILE_CLOSETAB            32782
+#define ID_TAB_CLOSEOTHERS          32783
+#define ID_LINK_OPEN                32784
+#define ID_LINK_OPENNEWTAB          32785
+#define ID_INDEX_OPEN               32786
+#define ID_INDEX_OPENNEWTAB         32787
+
+#ifdef APSTUDIO_INVOKED
+#ifndef APSTUDIO_READONLY_SYMBOLS
+#define _APS_NEXT_RESOURCE_VALUE    207
+#define _APS_NEXT_COMMAND_VALUE     32788
+#define _APS_NEXT_CONTROL_VALUE     1005
+#define _APS_NEXT_SYMED_VALUE       101
+#endif
+#endif

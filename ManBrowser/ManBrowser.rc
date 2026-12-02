@@ -1,0 +1,149 @@
+// Microsoft Visual C++ generated resource script.
+//
+#include "resource.h"
+
+#define APSTUDIO_READONLY_SYMBOLS
+#include "winres.h"
+#include "atlres.h"
+#undef APSTUDIO_READONLY_SYMBOLS
+
+LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
+
+/////////////////////////////////////////////////////////////////////////////
+// Icons
+
+IDR_MAINFRAME           ICON            "Res\\ManBrowser.ico"
+IDI_OPEN                ICON            "Res\\open.ico"
+IDI_COPY                ICON            "Res\\Copy.ico"
+IDI_SELECTALL           ICON            "Res\\select-all.ico"
+IDI_FIND                ICON            "Res\\Find.ico"
+IDI_FINDNEXT            ICON            "Res\\Find-next.ico"
+IDI_FINDPREV            ICON            "Res\\Find-prev.ico"
+
+/////////////////////////////////////////////////////////////////////////////
+// Menu
+
+IDR_MAINFRAME MENU
+BEGIN
+    POPUP "&File"
+    BEGIN
+        MENUITEM "&Open Database...\tCtrl+O",   ID_FILE_OPENDATABASE
+        MENUITEM SEPARATOR
+        MENUITEM "&New Tab\tCtrl+T",            ID_FILE_NEWTAB
+        MENUITEM "&Close Tab\tCtrl+W",          ID_FILE_CLOSETAB
+        MENUITEM SEPARATOR
+        MENUITEM "E&xit",                       ID_APP_EXIT
+    END
+    POPUP "&Edit"
+    BEGIN
+        MENUITEM "&Copy\tCtrl+C",               ID_EDIT_COPY
+        MENUITEM "Select &All\tCtrl+A",         ID_EDIT_SELECT_ALL
+        MENUITEM SEPARATOR
+        MENUITEM "&Find in Page...\tCtrl+F",    ID_EDIT_FIND
+        MENUITEM "Find &Next\tF3",              ID_EDIT_FINDNEXT
+        MENUITEM "Find &Previous\tShift+F3",    ID_EDIT_FINDPREV
+    END
+    POPUP "&View"
+    BEGIN
+        MENUITEM "Zoom &In\tCtrl++",            ID_VIEW_ZOOMIN
+        MENUITEM "Zoom &Out\tCtrl+-",           ID_VIEW_ZOOMOUT
+        MENUITEM "&Reset Zoom\tCtrl+0",         ID_VIEW_ZOOMRESET
+        MENUITEM SEPARATOR
+        MENUITEM "&Toolbar",                    ID_VIEW_TOOLBAR
+        MENUITEM "&Status Bar",                 ID_VIEW_STATUS_BAR
+        MENUITEM "&Dark Mode",                  ID_VIEW_DARKMODE
+    END
+    POPUP "&Go"
+    BEGIN
+        MENUITEM "&Back\tAlt+Left",             ID_GO_BACK
+        MENUITEM "&Forward\tAlt+Right",         ID_GO_FORWARD
+        MENUITEM SEPARATOR
+        MENUITEM "Filter &Index\tCtrl+L",       ID_GO_INDEX
+    END
+    POPUP "&Help"
+    BEGIN
+        MENUITEM "&About ManBrowser...",        ID_APP_ABOUT
+    END
+END
+
+/////////////////////////////////////////////////////////////////////////////
+// Accelerators
+
+IDR_MAINFRAME ACCELERATORS
+BEGIN
+    "O",            ID_FILE_OPENDATABASE,   VIRTKEY, CONTROL, NOINVERT
+    "T",            ID_FILE_NEWTAB,         VIRTKEY, CONTROL, NOINVERT
+    "W",            ID_FILE_CLOSETAB,       VIRTKEY, CONTROL, NOINVERT
+    VK_F4,          ID_FILE_CLOSETAB,       VIRTKEY, CONTROL, NOINVERT
+    "F",            ID_EDIT_FIND,           VIRTKEY, CONTROL, NOINVERT
+    VK_F3,          ID_EDIT_FINDNEXT,       VIRTKEY, NOINVERT
+    VK_F3,          ID_EDIT_FINDPREV,       VIRTKEY, SHIFT, NOINVERT
+    VK_LEFT,        ID_GO_BACK,             VIRTKEY, ALT, NOINVERT
+    VK_RIGHT,       ID_GO_FORWARD,          VIRTKEY, ALT, NOINVERT
+    VK_BROWSER_BACK,    ID_GO_BACK,         VIRTKEY, NOINVERT
+    VK_BROWSER_FORWARD, ID_GO_FORWARD,      VIRTKEY, NOINVERT
+    "L",            ID_GO_INDEX,            VIRTKEY, CONTROL, NOINVERT
+    VK_OEM_PLUS,    ID_VIEW_ZOOMIN,         VIRTKEY, CONTROL, NOINVERT
+    VK_ADD,         ID_VIEW_ZOOMIN,         VIRTKEY, CONTROL, NOINVERT
+    VK_OEM_MINUS,   ID_VIEW_ZOOMOUT,        VIRTKEY, CONTROL, NOINVERT
+    VK_SUBTRACT,    ID_VIEW_ZOOMOUT,        VIRTKEY, CONTROL, NOINVERT
+    "0",            ID_VIEW_ZOOMRESET,      VIRTKEY, CONTROL, NOINVERT
+END
+
+/////////////////////////////////////////////////////////////////////////////
+// Version
+
+VS_VERSION_INFO VERSIONINFO
+ FILEVERSION 0,1,0,0
+ PRODUCTVERSION 0,1,0,0
+ FILEFLAGSMASK 0x3fL
+#ifdef _DEBUG
+ FILEFLAGS 0x1L
+#else
+ FILEFLAGS 0x0L
+#endif
+ FILEOS 0x40004L
+ FILETYPE 0x1L
+ FILESUBTYPE 0x0L
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "FileDescription", "ManBrowser - Linux man page browser"
+            VALUE "FileVersion", "0.1.0.0"
+            VALUE "InternalName", "ManBrowser"
+            VALUE "OriginalFilename", "ManBrowser.exe"
+            VALUE "ProductName", "ManBrowser"
+            VALUE "ProductVersion", "0.1.0.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+
+/////////////////////////////////////////////////////////////////////////////
+// Strings
+
+STRINGTABLE
+BEGIN
+    IDR_MAINFRAME           "ManBrowser"
+END
+
+// menu prompts (status bar) and toolbar tips (after the \n)
+STRINGTABLE
+BEGIN
+    ID_FILE_OPENDATABASE    "Open a man page database\nOpen Database (Ctrl+O)"
+    ID_FILE_NEWTAB          "Open a tab with the start page\nNew Tab (Ctrl+T)"
+    ID_FILE_CLOSETAB        "Close the tab\nClose Tab (Ctrl+W)"
+    ID_APP_EXIT             "Quit ManBrowser\nExit"
+    ID_EDIT_COPY            "Copy the selection\nCopy (Ctrl+C)"
+    ID_EDIT_SELECT_ALL      "Select the whole page\nSelect All (Ctrl+A)"
+    ID_EDIT_FIND            "Find text in the page\nFind in Page (Ctrl+F)"
+    ID_EDIT_FINDNEXT        "Find the next match\nFind Next (F3)"
+    ID_EDIT_FINDPREV        "Find the previous match\nFind Previous (Shift+F3)"
+    ID_VIEW_TOOLBAR         "Show or hide the toolbar\nToolbar"
+    ID_VIEW_STATUS_BAR      "Show or hide the status bar\nStatus Bar"
+END
