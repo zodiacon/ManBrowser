@@ -35,5 +35,6 @@ Build it on Linux (WSL works) with `tools/build_mandb.py` (see `tools/README.md`
 | `ManBrowser/MainFrm.*` | the frame: splitter, toolbar, menus, the tabs and navigation, opening the database |
 | `ManBrowser/IndexPane.*` | the filter box and the section tree |
 | `ManBrowser/PagePane.*` | a tab: the find box, the Markdown view and its menu, the tab's history |
+| `ManBrowser/AboutDlg.*` | Help > About: version, copyright, the GitHub link and the open database |
 | `ManBrowser/ManDatabase.*` | read-only SQLite access: entries, pages, resolving `name(section)` |
 | `tools/build_mandb.py` | converts man pages (roff) to Markdown and writes the database |

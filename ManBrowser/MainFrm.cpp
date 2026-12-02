@@ -1,6 +1,7 @@
 #include "pch.h"
 #include "MainFrm.h"
 #include "AppSettings.h"
+#include "AboutDlg.h"
 #include <WTLHelper.h>
 #include <DpiHelper.h>
 #include <ToolbarHelper.h>
@@ -627,17 +628,7 @@ LRESULT CMainFrame::OnFileExit(WORD, WORD, HWND, BOOL&) {
 }
 
 LRESULT CMainFrame::OnAppAbout(WORD, WORD, HWND, BOOL&) {
-	std::wstring text = L"ManBrowser 0.1\nA browser for Linux man pages.\n\n";
-	if (m_Db.IsOpen()) {
-		text += L"Database: " + m_Db.Path() + L"\n";
-		text += L"Pages: " + m_Db.Meta("pages") + L", aliases: " + m_Db.Meta("aliases") + L"\n";
-		text += L"Built: " + m_Db.Meta("created") + L" by " + m_Db.Meta("generator") + L"\n";
-		auto os = m_Db.Meta("os");
-		if (!os.empty())
-			text += L"Source: " + os + L"\n";
-	}
-	else
-		text += L"No database is open.";
-	AtlMessageBox(m_hWnd, text.c_str(), L"About ManBrowser", MB_ICONINFORMATION);
+	CAboutDlg dlg(m_Db);
+	dlg.DoModal(m_hWnd);
 	return 0;
 }

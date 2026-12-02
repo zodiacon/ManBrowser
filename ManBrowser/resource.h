@@ -2,6 +2,7 @@
 // ManBrowser.rc
 
 #define IDR_MAINFRAME               128
+#define IDD_ABOUTBOX                129
 
 #define IDI_OPEN                    201
 #define IDI_COPY                    202
@@ -14,6 +15,16 @@
 #define IDC_TREE                    1002
 #define IDC_FIND                    1003
 #define IDC_VIEW                    1004
+#define IDC_APPICON                 1005
+#define IDC_TITLE                   1006
+#define IDC_VERSION                 1007
+#define IDC_DESCRIPTION             1008
+#define IDC_COPYRIGHT               1009
+#define IDC_LINK                    1010
+#define IDC_DB_FILE                 1011
+#define IDC_DB_PAGES                1012
+#define IDC_DB_BUILT                1013
+#define IDC_DB_SOURCE               1014
 
 #define ID_FILE_OPENDATABASE        32771
 #define ID_EDIT_FINDNEXT            32772
@@ -38,7 +49,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE    207
 #define _APS_NEXT_COMMAND_VALUE     32789
-#define _APS_NEXT_CONTROL_VALUE     1005
+#define _APS_NEXT_CONTROL_VALUE     1015
 #define _APS_NEXT_SYMED_VALUE       101
 #endif
 #endif

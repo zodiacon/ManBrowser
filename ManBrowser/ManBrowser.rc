@@ -1,5 +1,6 @@
 // Microsoft Visual C++ generated resource script.
 //
+#pragma code_page(65001)
 #include "resource.h"
 
 #define APSTUDIO_READONLY_SYMBOLS
@@ -72,6 +73,33 @@ BEGIN
 END
 
 /////////////////////////////////////////////////////////////////////////////
+// Dialogs
+
+IDD_ABOUTBOX DIALOGEX 0, 0, 260, 170
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "About ManBrowser"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    CONTROL         "",IDC_APPICON,"Static",SS_ICON | SS_CENTERIMAGE,8,8,30,28
+    LTEXT           "ManBrowser",IDC_TITLE,46,7,207,14,SS_NOPREFIX
+    LTEXT           "",IDC_VERSION,46,24,207,8,SS_NOPREFIX
+    LTEXT           "",IDC_DESCRIPTION,46,35,207,8,SS_NOPREFIX
+    LTEXT           "",IDC_COPYRIGHT,46,46,207,8,SS_NOPREFIX
+    CONTROL         "<a href=""https://github.com/zodiacon/ManBrowser"">github.com/zodiacon/ManBrowser</a>",IDC_LINK,
+                    "SysLink",WS_TABSTOP,46,58,207,10
+    GROUPBOX        "Database",IDC_STATIC,7,76,246,66
+    LTEXT           "File:",IDC_STATIC,15,89,38,8
+    LTEXT           "",IDC_DB_FILE,55,89,191,8,SS_NOPREFIX | SS_PATHELLIPSIS
+    LTEXT           "Contents:",IDC_STATIC,15,101,38,8
+    LTEXT           "",IDC_DB_PAGES,55,101,191,8,SS_NOPREFIX
+    LTEXT           "Built:",IDC_STATIC,15,113,38,8
+    LTEXT           "",IDC_DB_BUILT,55,113,191,8,SS_NOPREFIX | SS_ENDELLIPSIS
+    LTEXT           "Source:",IDC_STATIC,15,125,38,8
+    LTEXT           "",IDC_DB_SOURCE,55,125,191,8,SS_NOPREFIX | SS_ENDELLIPSIS
+    DEFPUSHBUTTON   "OK",IDOK,203,149,50,14
+END
+
+/////////////////////////////////////////////////////////////////////////////
 // Accelerators
 
 IDR_MAINFRAME ACCELERATORS
@@ -115,9 +143,11 @@ BEGIN
     BEGIN
         BLOCK "040904b0"
         BEGIN
-            VALUE "FileDescription", "ManBrowser - Linux man page browser"
+            VALUE "CompanyName", "Pavel Yosifovich"
+            VALUE "FileDescription", "A browser for Linux man pages"
             VALUE "FileVersion", "0.1.0.0"
             VALUE "InternalName", "ManBrowser"
+            VALUE "LegalCopyright", "© 2026 Pavel Yosifovich"
             VALUE "OriginalFilename", "ManBrowser.exe"
             VALUE "ProductName", "ManBrowser"
             VALUE "ProductVersion", "0.1.0.0"

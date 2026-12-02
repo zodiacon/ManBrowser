@@ -101,6 +101,7 @@
     <ClCompile Include="IndexPane.cpp" />
     <ClCompile Include="PagePane.cpp" />
     <ClCompile Include="ManDatabase.cpp" />
+    <ClCompile Include="AboutDlg.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -110,6 +111,7 @@
     <ClInclude Include="IndexPane.h" />
     <ClInclude Include="PagePane.h" />
     <ClInclude Include="ManDatabase.h" />
+    <ClInclude Include="AboutDlg.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ManBrowser.rc" />
