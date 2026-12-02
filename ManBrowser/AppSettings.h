@@ -11,6 +11,8 @@ public:
 		SETTING(ViewStatusBar, 1, SettingType::Bool);
 		SETTING(IndexWidth, 300, SettingType::Int32);	// the index pane, in DIPs
 		SETTING(Zoom, 100, SettingType::Int32);
+		SETTING_STRING(FontName, L"");				// the pages' text; empty: the view's (Segoe UI)
+		SETTING(FontSize, 0, SettingType::Int32);	// in tenths of a point; 0: the view's (12 points)
 		SETTING_STRING(DatabasePath, L"");			// empty: mandb.sqlite next to the executable
 		SETTING_STRING(OpenTabs, L"");			// the pages of the tabs: a line each, name<tab>section
 		SETTING(ActiveTab, 0, SettingType::Int32);
@@ -21,6 +23,8 @@ public:
 	DEF_SETTING(ViewStatusBar, bool)
 	DEF_SETTING(IndexWidth, int)
 	DEF_SETTING(Zoom, int)
+	DEF_SETTING_STRING(FontName)
+	DEF_SETTING(FontSize, int)
 	DEF_SETTING_STRING(DatabasePath)
 	DEF_SETTING_STRING(OpenTabs)
 	DEF_SETTING(ActiveTab, int)

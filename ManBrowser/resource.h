@@ -18,7 +18,7 @@
 #define ID_FILE_OPENDATABASE        32771
 #define ID_EDIT_FINDNEXT            32772
 #define ID_EDIT_FINDPREV            32773
-#define ID_VIEW_DARKMODE            32774
+#define ID_OPTIONS_DARKMODE            32774
 #define ID_GO_BACK                  32775
 #define ID_GO_FORWARD               32776
 #define ID_GO_INDEX                 32777
@@ -32,11 +32,12 @@
 #define ID_LINK_OPENNEWTAB          32785
 #define ID_INDEX_OPEN               32786
 #define ID_INDEX_OPENNEWTAB         32787
+#define ID_OPTIONS_FONT             32788
 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE    207
-#define _APS_NEXT_COMMAND_VALUE     32788
+#define _APS_NEXT_COMMAND_VALUE     32789
 #define _APS_NEXT_CONTROL_VALUE     1005
 #define _APS_NEXT_SYMED_VALUE       101
 #endif

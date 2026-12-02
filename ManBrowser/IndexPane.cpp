@@ -42,7 +42,7 @@ CString CIndexPane::SectionTitle(WCHAR chapter) {
 }
 
 LRESULT CIndexPane::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
-	m_Filter.Create(m_hWnd, rcDefault, nullptr, WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL, WS_EX_CLIENTEDGE, IDC_FILTER);
+	m_Filter.Create(m_hWnd, rcDefault, nullptr, WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL, 0, IDC_FILTER);
 	m_Filter.SetWatermark(L"Filter (Ctrl+L)");
 	m_Tree.Create(m_hWnd, rcDefault, nullptr,
 		WS_CHILD | WS_VISIBLE | WS_TABSTOP | TVS_HASBUTTONS | TVS_LINESATROOT | TVS_SHOWSELALWAYS | TVS_FULLROWSELECT,

@@ -10,7 +10,7 @@ on Linux.
   or the link's menu opens it in a new tab, as do Ctrl+click, middle click, Ctrl+Enter and the menu in the index. Ctrl+T, Ctrl+W
   and Ctrl+Tab open, close and switch tabs; the open tabs come back the next time.
 - A toolbar (View > Toolbar) for opening a database, copying, and finding; the menus carry the same icons (`ManBrowser/Res`).
-- Dark mode (View > Dark Mode) through WTLHelper; per-monitor DPI aware.
+- Options > Font picks the font and size of the pages' text (code stays monospace); Options > Dark Mode switches to the dark mode through WTLHelper. Per-monitor DPI aware.
 
 ## Building
 

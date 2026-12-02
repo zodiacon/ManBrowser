@@ -51,7 +51,6 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "&Toolbar",                    ID_VIEW_TOOLBAR
         MENUITEM "&Status Bar",                 ID_VIEW_STATUS_BAR
-        MENUITEM "&Dark Mode",                  ID_VIEW_DARKMODE
     END
     POPUP "&Go"
     BEGIN
@@ -59,6 +58,12 @@ BEGIN
         MENUITEM "&Forward\tAlt+Right",         ID_GO_FORWARD
         MENUITEM SEPARATOR
         MENUITEM "Filter &Index\tCtrl+L",       ID_GO_INDEX
+    END
+    POPUP "&Options"
+    BEGIN
+        MENUITEM "&Font...",                    ID_OPTIONS_FONT
+        MENUITEM SEPARATOR
+        MENUITEM "&Dark Mode",                  ID_OPTIONS_DARKMODE
     END
     POPUP "&Help"
     BEGIN
@@ -146,4 +151,6 @@ BEGIN
     ID_EDIT_FINDPREV        "Find the previous match\nFind Previous (Shift+F3)"
     ID_VIEW_TOOLBAR         "Show or hide the toolbar\nToolbar"
     ID_VIEW_STATUS_BAR      "Show or hide the status bar\nStatus Bar"
+    ID_OPTIONS_FONT         "Choose the font of the pages' text\nFont"
+    ID_OPTIONS_DARKMODE     "Switch between the dark and the light mode\nDark Mode"
 END

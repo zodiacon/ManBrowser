@@ -67,7 +67,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	UIAddMenuBar(m_hWnd);
 	UISetCheck(ID_VIEW_TOOLBAR, settings.ViewToolBar());
 	UISetCheck(ID_VIEW_STATUS_BAR, settings.ViewStatusBar());
-	UISetCheck(ID_VIEW_DARKMODE, settings.DarkMode());
+	UISetCheck(ID_OPTIONS_DARKMODE, settings.DarkMode());
 
 	auto pLoop = _Module.GetMessageLoop();
 	pLoop->AddMessageFilter(this);
@@ -296,6 +296,7 @@ CPagePane* CMainFrame::NewTab() {
 	pane->Create(m_Tabs, rcDefault, nullptr, WS_CHILD | WS_CLIPCHILDREN | WS_CLIPSIBLINGS);
 	pane->SetFont(m_Font);
 	pane->View().SetZoom(m_Zoom);
+	ApplyTextFont(pane->View());
 	ShowWelcome(*pane);
 	m_Tabs.AddPage(*pane, L"Start", -1, pane);
 	return pane;
@@ -567,15 +568,51 @@ LRESULT CMainFrame::OnViewStatusBar(WORD, WORD, HWND, BOOL&) {
 	return 0;
 }
 
-LRESULT CMainFrame::OnViewDarkMode(WORD, WORD, HWND, BOOL&) {
+LRESULT CMainFrame::OnOptionsDarkMode(WORD, WORD, HWND, BOOL&) {
 	auto& settings = AppSettings::Get();
 	bool dark = !settings.DarkMode();
 	settings.DarkMode(dark);
 	if (!WTLHelper::SwitchToMode(dark ? DarkModeKind::Dark : DarkModeKind::Light, m_hWnd))
 		WTLHelper::ApplyMode(m_hWnd);
-	UISetCheck(ID_VIEW_DARKMODE, dark);
+	UISetCheck(ID_OPTIONS_DARKMODE, dark);
 	InitMenu(m_Dpi);	// (the icons are drawn on the menu's background)
 	DrawMenuBar();
+	return 0;
+}
+
+// the face and size of the pages' text (the code keeps its monospace font); the view's own when none was chosen
+void CMainFrame::ApplyTextFont(CMarkdownViewCtrl& view) {
+	auto& settings = AppSettings::Get();
+	MDVSTYLE style{};
+	style.mask = MDVSM_FONT | MDVSM_FONTSIZE;
+	wcsncpy_s(style.szFont, settings.FontName().c_str(), _TRUNCATE);
+	int size = settings.FontSize();
+	style.fontSize = size > 0 ? size / 10.0f * 96 / 72 : 16;	// points to DIPs
+	view.SetTextStyle(style);
+}
+
+LRESULT CMainFrame::OnOptionsFont(WORD, WORD, HWND, BOOL&) {
+	auto& settings = AppSettings::Get();
+	auto name = settings.FontName();
+	int size = settings.FontSize() > 0 ? settings.FontSize() : 120;
+	// the dialog shows the size in points from the height, at the DPI of its DC (the screen's)
+	LOGFONT lf{};
+	wcsncpy_s(lf.lfFaceName, name.empty() ? L"Segoe UI" : name.c_str(), _TRUNCATE);
+	{
+		CClientDC dc(m_hWnd);
+		lf.lfHeight = -::MulDiv(size, dc.GetDeviceCaps(LOGPIXELSY), 720);
+	}
+	lf.lfWeight = FW_NORMAL;
+	lf.lfCharSet = DEFAULT_CHARSET;
+	CFontDialog dlg(&lf, CF_SCREENFONTS | CF_NOSTYLESEL | CF_NOVERTFONTS | CF_NOSCRIPTSEL | CF_LIMITSIZE, nullptr, m_hWnd);
+	dlg.m_cf.nSizeMin = 6;
+	dlg.m_cf.nSizeMax = 48;
+	if (dlg.DoModal() != IDOK)
+		return 0;
+	settings.FontName(dlg.GetFaceName());
+	settings.FontSize(dlg.GetSize());
+	for (int i = 0; i < m_Tabs.GetPageCount(); i++)
+		ApplyTextFont(PaneAt(i)->View());
 	return 0;
 }
 
