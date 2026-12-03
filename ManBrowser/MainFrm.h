@@ -15,11 +15,15 @@ class CMainFrame :
 	public IIndexHost,
 	public IPageHost {
 public:
-	DECLARE_FRAME_WND_CLASS(nullptr, IDR_MAINFRAME)
+	// (found by a second ManBrowser run with pages to open: it gives them to this one)
+	DECLARE_FRAME_WND_CLASS(L"ManBrowserFrame", IDR_MAINFRAME)
 
-	enum : UINT { WM_RESTORE_TABS = WM_APP + 1 };
+	enum : UINT { WM_RESTORE_TABS = WM_APP + 1, WM_OPEN_ARGS };
+	static constexpr ULONG_PTR CopyDataArgs = 'MANB';     // WM_COPYDATA: the command line's arguments, a line each
 
-	CMainFrame() : m_Index(*this) {}
+	// the pages of the command line (ManBrowser [section] name..., name(section)), opened at the start
+	explicit CMainFrame(std::vector<std::wstring> args = {}) : m_Index(*this), m_Args(std::move(args)) {}
+	static std::wstring Usage();
 
 	BOOL PreTranslateMessage(MSG* pMsg) override;
 	BOOL OnIdle() override;
@@ -37,6 +41,8 @@ public:
 		MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
 		MESSAGE_HANDLER(WM_DPICHANGED, OnDpiChanged)
 		MESSAGE_HANDLER(WM_RESTORE_TABS, OnRestoreTabs)
+		MESSAGE_HANDLER(WM_OPEN_ARGS, OnOpenArgs)
+		MESSAGE_HANDLER(WM_COPYDATA, OnCopyData)
 		MESSAGE_HANDLER(WM_INITMENUPOPUP, OnInitMenuPopup)
 		NOTIFY_CODE_HANDLER(TBVN_PAGEACTIVATED, OnTabActivated)
 		NOTIFY_CODE_HANDLER(TBVN_TABCLOSEBTN, OnTabCloseButton)
@@ -47,6 +53,7 @@ public:
 		COMMAND_ID_HANDLER(ID_FILE_CLOSETAB, OnCloseTab)
 		COMMAND_ID_HANDLER(ID_EDIT_COPY, OnEditCopy)
 		COMMAND_ID_HANDLER(ID_EDIT_SELECT_ALL, OnEditSelectAll)
+		COMMAND_ID_HANDLER(ID_EDIT_COPYNAME, OnEditCopyName)
 		COMMAND_ID_HANDLER(ID_EDIT_FIND, OnEditFind)
 		COMMAND_ID_HANDLER(ID_EDIT_FINDNEXT, OnEditFindNext)
 		COMMAND_ID_HANDLER(ID_EDIT_FINDPREV, OnEditFindNext)
@@ -59,6 +66,8 @@ public:
 		COMMAND_ID_HANDLER(ID_VIEW_STATUS_BAR, OnViewStatusBar)
 		COMMAND_ID_HANDLER(ID_OPTIONS_DARKMODE, OnOptionsDarkMode)
 		COMMAND_ID_HANDLER(ID_OPTIONS_FONT, OnOptionsFont)
+		COMMAND_ID_HANDLER(ID_OPTIONS_CODEFONT, OnOptionsCodeFont)
+		COMMAND_ID_HANDLER(ID_OPTIONS_RESETFONTS, OnOptionsResetFonts)
 		COMMAND_ID_HANDLER(ID_GO_BACK, OnGoBack)
 		COMMAND_ID_HANDLER(ID_GO_FORWARD, OnGoForward)
 		COMMAND_ID_HANDLER(ID_GO_INDEX, OnGoIndex)
@@ -84,6 +93,8 @@ private:
 	LRESULT OnDestroy(UINT, WPARAM, LPARAM, BOOL&);
 	LRESULT OnDpiChanged(UINT, WPARAM, LPARAM, BOOL&);
 	LRESULT OnRestoreTabs(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnOpenArgs(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnCopyData(UINT, WPARAM, LPARAM, BOOL&);
 	LRESULT OnTabActivated(int, LPNMHDR, BOOL&);
 	LRESULT OnTabCloseButton(int, LPNMHDR, BOOL&);
 	LRESULT OnTabContextMenu(int, LPNMHDR, BOOL&);
@@ -93,6 +104,7 @@ private:
 	LRESULT OnCloseTab(WORD, WORD, HWND, BOOL&);
 	LRESULT OnEditCopy(WORD, WORD, HWND, BOOL&);
 	LRESULT OnEditSelectAll(WORD, WORD, HWND, BOOL&);
+	LRESULT OnEditCopyName(WORD, WORD, HWND, BOOL&);
 	LRESULT OnEditFind(WORD, WORD, HWND, BOOL&);
 	LRESULT OnEditFindNext(WORD, WORD id, HWND, BOOL&);
 	LRESULT OnEditSearch(WORD, WORD, HWND, BOOL&);
@@ -102,6 +114,9 @@ private:
 	LRESULT OnViewStatusBar(WORD, WORD, HWND, BOOL&);
 	LRESULT OnOptionsDarkMode(WORD, WORD, HWND, BOOL&);
 	LRESULT OnOptionsFont(WORD, WORD, HWND, BOOL&);
+	LRESULT OnOptionsCodeFont(WORD, WORD, HWND, BOOL&);
+	LRESULT OnOptionsResetFonts(WORD, WORD, HWND, BOOL&);
+	void ApplyTextFonts();      // to every tab
 	LRESULT OnGoBack(WORD, WORD, HWND, BOOL&);
 	LRESULT OnGoForward(WORD, WORD, HWND, BOOL&);
 	LRESULT OnGoIndex(WORD, WORD, HWND, BOOL&);
@@ -125,6 +140,8 @@ private:
 	bool OpenDatabase(PCWSTR path, bool quiet);
 	void OpenStartupDatabase();
 	void SaveTabs();
+	void OpenArgs(std::vector<std::wstring> const& args);
+	bool CopyPageName(CPagePane const* pane);
 
 	// the tabs
 	CPagePane* NewTab();
@@ -144,7 +161,7 @@ private:
 
 	void SetStatus(PCWSTR text);
 	void UpdateFonts(UINT dpi);
-	static void ApplyTextFont(CMarkdownViewCtrl& view);	// the font chosen in Options > Font
+	static void ApplyTextFont(CMarkdownViewCtrl& view);	// the fonts chosen in Options > Font and Code Font
 	void InitMenu(UINT dpi);
 	void CreateToolBar();
 	void UpdateToolBar();
@@ -152,6 +169,7 @@ private:
 	bool FocusIsEdit() const;
 	static std::wstring ExeFolder();
 
+	std::vector<std::wstring> m_Args;       // of the command line, until they're opened
 	ManDatabase m_Db;
 	CCustomSplitterWindow m_Splitter;
 	CIndexPane m_Index;

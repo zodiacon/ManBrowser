@@ -1,0 +1,85 @@
+name: CI
+
+# Every push and pull request: the converter's tests, and the app built (Debug and Release, x64). A release also gets
+# ManBrowser.exe, zipped (the database is database.yml's).
+on:
+  push:
+    branches: [master]
+  pull_request:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  converter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: groff and some man pages (the tests of tables and of installed pages)
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends groff-base manpages manpages-dev
+      - name: Tests
+        run: python3 -m unittest discover -s tools/tests -v
+
+  build:
+    runs-on: windows-2025     # Visual Studio 2026 (toolset v145)
+    strategy:
+      matrix:
+        configuration: [Debug, Release]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: vcpkg
+        shell: pwsh
+        run: |
+          $vcpkg = $env:VCPKG_INSTALLATION_ROOT
+          # (the manifest's baseline is a commit of vcpkg's history: all of it)
+          if ((git -C $vcpkg rev-parse --is-shallow-repository) -eq 'true') { git -C $vcpkg fetch -q --unshallow }
+          & "$vcpkg\vcpkg" integrate install
+          # WTLHelper's own projects use classic mode; the app's packages come from vcpkg.json as it builds
+          & "$vcpkg\vcpkg" install detours:x64-windows-static wil:x64-windows-static
+
+      - name: Build
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -requires Microsoft.Component.MSBuild -property installationPath
+          & "$vs\MSBuild\Current\Bin\MSBuild.exe" ManBrowser.sln -m -nologo -v:m `
+            -p:Configuration=${{ matrix.configuration }} -p:Platform=x64
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Get-Item bin\x64\${{ matrix.configuration }}\ManBrowser.exe
+
+      - name: Package
+        if: matrix.configuration == 'Release'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force pkg | Out-Null
+          Copy-Item bin\x64\Release\ManBrowser.exe, README.md pkg\
+          Compress-Archive -Path pkg\* -DestinationPath ManBrowser-x64.zip -Force
+
+      - uses: actions/upload-artifact@v4
+        if: matrix.configuration == 'Release'
+        with:
+          name: ManBrowser-x64
+          path: ManBrowser-x64.zip
+          compression-level: 0
+
+  attach:
+    needs: [converter-tests, build]
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ManBrowser-x64
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" ManBrowser-x64.zip --clobber --repo "${{ github.repository }}"

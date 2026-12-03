@@ -10,3 +10,5 @@ vcpkg_installed/
 # the man page database is generated (tools/build_mandb.py)
 *.sqlite
 tools/out/
+out/
+__pycache__/

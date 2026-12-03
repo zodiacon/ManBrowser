@@ -24,6 +24,9 @@ public:
 	void SelectPage(int pageId);
 	int GetSelectedPage() const;
 	void FocusFilter();
+	// the filter and the sections open (their chapters, "23"), to be the same when the app starts again
+	void GetState(std::wstring& filter, std::wstring& expanded) const;
+	void SetState(std::wstring const& filter, std::wstring const& expanded);
 	void SetFont(HFONT hFont);
 	bool PreTranslateMessage(MSG* pMsg);
 

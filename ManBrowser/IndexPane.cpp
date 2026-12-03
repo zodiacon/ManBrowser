@@ -341,6 +341,35 @@ void CIndexPane::SelectPage(int pageId) {
 	}
 }
 
+void CIndexPane::GetState(std::wstring& filter, std::wstring& expanded) const {
+	filter = m_FilterText;
+	expanded.clear();
+	for (auto const& g : m_Groups)
+		if (g.Item && (m_Tree.GetItemState(g.Item, TVIS_EXPANDED) & TVIS_EXPANDED))
+			expanded += g.Chapter;
+}
+
+void CIndexPane::SetState(std::wstring const& filter, std::wstring const& expanded) {
+	m_Filter.SetWindowText(filter.c_str());     // (its delayed notification finds the filter applied)
+	m_FilterText = filter;
+	ApplyFilter();
+	m_Tree.SetRedraw(FALSE);
+	for (auto& g : m_Groups) {
+		if (!g.Item)
+			continue;
+		if (expanded.find(g.Chapter) != std::wstring::npos) {
+			Populate(g);
+			m_Tree.Expand(g.Item, TVE_EXPAND);
+		}
+		else
+			m_Tree.Expand(g.Item, TVE_COLLAPSE);
+	}
+	if (auto first = m_Tree.GetRootItem())
+		m_Tree.EnsureVisible(first);
+	m_Tree.SetRedraw(TRUE);
+	m_Tree.Invalidate();
+}
+
 void CIndexPane::FocusFilter() {
 	m_Filter.SetFocus();
 	m_Filter.SetSelAll();

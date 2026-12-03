@@ -23,6 +23,7 @@
     <ClInclude Include="ManDatabase.h" />
     <ClInclude Include="AboutDlg.h" />
     <ClInclude Include="SearchDlg.h" />
+    <ClInclude Include="Clipboard.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ManBrowser.rc" />

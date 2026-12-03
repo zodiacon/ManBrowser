@@ -1238,7 +1238,8 @@ class ManConverter:
         href = ('mailto:' + url) if mail else url
         href = href.replace(' ', '%20').replace('<', '%3C').replace('>', '%3E')
         md = '[%s](<%s>)' % (md_escape(txt), href) if txt else '<%s>' % href
-        if runs and plain(runs[:1]).isspace():
+        # the space before the link: it came with the link's text, or (no text) is owed to the text before it
+        if (runs and plain(runs[:1]).isspace()) or (not runs and start > 0):
             self.par.append(('R', '\n'))
         self.par.append(('RAW', md, txt or url))
         a = parse_args(rest)

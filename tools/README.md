@@ -13,6 +13,22 @@ python3 build_mandb.py -o t.sqlite --only 'fork.2' --dump-md out   # inspect a f
 
 From Windows: `wsl python3 build_mandb.py -o mandb.sqlite` in this folder.
 
+The releases' database is built by `build_release_db.sh` in a fresh Ubuntu container, with the packages in
+`release-packages.txt` (GitHub's `database.yml` runs it for each release):
+
+```bash
+docker run --rm -v "$PWD:/src" -w /src ubuntu:26.04 sh tools/build_release_db.sh out   # from the repository's root
+```
+
+## Tests
+
+```bash
+python3 -m unittest discover -s tools/tests -v      # from the repository's root
+```
+
+Small roff inputs and what they become, plus fork(2) and ascii(7) where they're installed. Table rendering needs
+groff; without it (Windows) those tests are skipped.
+
 To include pages for tools that aren't installed, install their packages in the
 distro first (and run `unminimize` on minimized images, which strip man pages).
 

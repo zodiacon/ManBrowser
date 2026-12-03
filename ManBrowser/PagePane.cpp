@@ -2,6 +2,7 @@
 #include "PagePane.h"
 #include "ManDatabase.h"
 #include <DpiHelper.h>
+#include "Clipboard.h"
 
 LRESULT CPagePane::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	m_Find.Create(m_hWnd, rcDefault, nullptr, WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL, 0, IDC_FIND);
@@ -254,21 +255,29 @@ LRESULT CPagePane::OnContextMenu(int, LPNMHDR hdr, BOOL&) {
 		menu.SetMenuDefaultItem(ID_LINK_OPEN);
 		if (man)
 			menu.AppendMenu(MF_STRING, ID_LINK_OPENNEWTAB, L"Open Link in New &Tab");
+		menu.AppendMenu(MF_STRING, ID_LINK_COPY, man ? L"Copy &Link (Page Name)" : L"Copy &Link");
 		menu.AppendMenu(MF_SEPARATOR);
 	}
 	menu.AppendMenu(MF_STRING | (nm->hasSelection ? 0 : MF_GRAYED), ID_EDIT_COPY, L"&Copy	Ctrl+C");
 	menu.AppendMenu(MF_STRING, ID_EDIT_SELECT_ALL, L"Select &All	Ctrl+A");
+	if (PageId)
+		menu.AppendMenu(MF_STRING, ID_EDIT_COPYNAME, L"Copy Page &Name	Ctrl+Shift+C");
 	menu.AppendMenu(MF_SEPARATOR);
 	menu.AppendMenu(MF_STRING, ID_EDIT_FIND, L"&Find in Page...	Ctrl+F");
 
 	switch (auto cmd = m_Host.TrackMenu(menu, nm->pt)) {
 		case ID_GO_BACK:
 		case ID_GO_FORWARD:
-			// (the frame keeps the history)
+		case ID_EDIT_COPYNAME:
+			// (the frame keeps the history, and knows the page's name)
 			GetTopLevelParent().SendMessage(WM_COMMAND, cmd);
 			break;
 		case ID_LINK_OPEN: m_Host.OnLinkClick(*this, url.c_str(), false); break;
 		case ID_LINK_OPENNEWTAB: m_Host.OnLinkClick(*this, url.c_str(), true); break;
+		case ID_LINK_COPY:
+			// man:fork(2) as fork(2), a web link as it is
+			CopyTextToClipboard(m_hWnd, man ? std::wstring_view(url).substr(4) : std::wstring_view(url));
+			break;
 		case ID_EDIT_COPY: m_View.Copy(); break;
 		case ID_EDIT_SELECT_ALL: m_View.SelectAll(); break;
 		case ID_EDIT_FIND: FocusFind(); break;

@@ -3,10 +3,12 @@
 #include "AppSettings.h"
 #include "AboutDlg.h"
 #include "SearchDlg.h"
+#include "Clipboard.h"
 #include <WTLHelper.h>
 #include <DpiHelper.h>
 #include <ToolbarHelper.h>
 #include <format>
+#include <dlgs.h>
 
 namespace {
 	// the toolbar's buttons and images; its icons are 24 x 24 at 96 DPI
@@ -35,6 +37,27 @@ namespace {
 		{ ID_EDIT_FIND, IDI_FIND },
 		{ ID_EDIT_FINDNEXT, IDI_FINDNEXT },
 		{ ID_EDIT_FINDPREV, IDI_FINDPREV },
+	};
+
+	// Options > Code Font: the font dialog with its list of faces (monospace) and the sample, no style, size or script
+	// (the code is regular, and its size follows the text's)
+	class CCodeFontDialog : public CFontDialogImpl<CCodeFontDialog> {
+	public:
+		CCodeFontDialog(LPLOGFONT lf, HWND hWndParent) : CFontDialogImpl<CCodeFontDialog>(lf,
+			CF_SCREENFONTS | CF_FIXEDPITCHONLY | CF_NOVERTFONTS | CF_NOSCRIPTSEL, nullptr, hWndParent) {}
+
+		BEGIN_MSG_MAP(CCodeFontDialog)
+			MESSAGE_HANDLER(WM_INITDIALOG, OnInitDialog)
+		END_MSG_MAP()
+
+	private:
+		LRESULT OnInitDialog(UINT, WPARAM, LPARAM, BOOL& bHandled) {
+			for (int id : { stc2, cmb2, stc3, cmb3, stc7, cmb5 })
+				GetDlgItem(id).ShowWindow(SW_HIDE);
+			SetWindowText(L"Code Font");
+			bHandled = FALSE;
+			return TRUE;
+		}
 	};
 }
 
@@ -108,6 +131,10 @@ LRESULT CMainFrame::OnDestroy(UINT, WPARAM, LPARAM, BOOL& bHandled) {
 	SaveTabs();
 	settings.Favorites(FormatSavedPages(m_Favorites));
 	settings.RecentPages(FormatSavedPages(m_Recent));
+	std::wstring filter, expanded;
+	m_Index.GetState(filter, expanded);
+	settings.IndexFilter(filter);
+	settings.IndexExpanded(expanded);
 
 	auto pLoop = _Module.GetMessageLoop();
 	pLoop->RemoveMessageFilter(this);
@@ -199,10 +226,101 @@ void CMainFrame::OpenStartupDatabase() {
 		ok = OpenDatabase((ExeFolder() + L"mandb.sqlite").c_str(), true);
 	if (!ok) {
 		NewTab();       // how to get a database
+		PostMessage(WM_OPEN_ARGS);      // (to say there's none)
 		return;
 	}
-	// the pages that were open last time, once the window has its size (the index scrolls to the active one)
+	// the index as it was: its filter and the sections that were open
+	m_Index.SetState(settings.IndexFilter(), settings.IndexExpanded());
+	// the pages that were open last time, once the window has its size (the index scrolls to the active one), then
+	// those of the command line
 	PostMessage(WM_RESTORE_TABS);
+	PostMessage(WM_OPEN_ARGS);
+}
+
+LRESULT CMainFrame::OnOpenArgs(UINT, WPARAM, LPARAM, BOOL&) {
+	auto args = std::move(m_Args);
+	m_Args.clear();
+	if (!args.empty())
+		OpenArgs(args);
+	return 0;
+}
+
+std::wstring CMainFrame::Usage() {
+	return L"ManBrowser [section] name...\n"
+		L"ManBrowser name(section)...\n\n"
+		L"Opens the pages, each in a tab (in the window of ManBrowser if it's running).\n\n"
+		L"ManBrowser fork\n"
+		L"ManBrowser 2 fork wait\n"
+		L"ManBrowser printf(3) man:open(2)\n\n"
+		L"A name that isn't a page is searched for.";
+}
+
+// Like man's: a section applies to the names after it (2 fork wait); name(section) and man:name(section) say both.
+// Each page in a tab of its own (the start page's, if that's the tab shown); a name with no page, a search.
+void CMainFrame::OpenArgs(std::vector<std::wstring> const& args) {
+	if (!m_Db.IsOpen()) {
+		::MessageBeep(MB_ICONWARNING);
+		SetStatus(L"No database is open: the pages of the command line can't be shown");
+		return;
+	}
+	auto isSection = [](std::wstring_view s) {
+		return !s.empty() && s.size() <= 8 && (iswdigit(s[0]) || s == L"n" || s == L"l") &&
+			std::ranges::all_of(s, [](WCHAR c) { return iswalnum(c) != 0; });
+	};
+	auto target = [&]() {
+		auto pane = ActivePane();
+		return pane && pane->PageId == 0 && pane->Query.empty() && pane->History.empty() ? pane : NewTab();
+	};
+	std::wstring section;
+	std::vector<std::wstring> missing;
+	for (size_t i = 0; i < args.size(); i++) {
+		std::wstring_view arg = args[i];
+		if (arg.empty() || arg[0] == L'-' || arg[0] == L'/')
+			continue;       // (an option: none yet)
+		if (isSection(arg) && i + 1 < args.size()) {
+			section = arg;
+			continue;
+		}
+		if (arg.starts_with(L"man:"))
+			arg.remove_prefix(4);
+		std::wstring_view name = arg, sec = section;
+		if (auto open = arg.rfind(L'('); open != std::wstring_view::npos && open > 0 && arg.ends_with(L')')) {
+			name = arg.substr(0, open);
+			sec = arg.substr(open + 1, arg.size() - open - 2);
+		}
+		if (int id = m_Db.Resolve(name, sec))
+			ShowPage(*target(), id, true);
+		else
+			missing.emplace_back(name);
+	}
+	for (auto const& name : missing)
+		ShowSearch(*target(), name, SearchDefault, true);
+	if (auto pane = ActivePane())
+		pane->View().SetFocus();
+}
+
+// a second ManBrowser run gives this one its command line
+LRESULT CMainFrame::OnCopyData(UINT, WPARAM, LPARAM lParam, BOOL&) {
+	auto cds = reinterpret_cast<COPYDATASTRUCT const*>(lParam);
+	if (cds->dwData != CopyDataArgs)
+		return FALSE;
+	std::wstring_view text(static_cast<PCWSTR>(cds->lpData), cds->cbData / sizeof(WCHAR));
+	std::vector<std::wstring> args;
+	for (size_t start = 0; start < text.size();) {
+		auto end = text.find(L'\n', start);
+		if (end == std::wstring_view::npos)
+			end = text.size();
+		if (end > start)
+			args.emplace_back(text.substr(start, end - start));
+		start = end + 1;
+	}
+	if (IsIconic())
+		ShowWindow(SW_RESTORE);
+	::SetForegroundWindow(m_hWnd);
+	// (after the sender is answered: it isn't kept waiting while the pages open)
+	m_Args = std::move(args);
+	PostMessage(WM_OPEN_ARGS);
+	return TRUE;
 }
 
 LRESULT CMainFrame::OnRestoreTabs(UINT, WPARAM, LPARAM, BOOL&) {
@@ -297,7 +415,8 @@ void CMainFrame::ShowWelcome(CPagePane& pane) {
 			L"| Ctrl+L | Filter the index |\n"
 			L"| Ctrl+Shift+F | Search all pages (in a new tab) |\n"
 			L"| Ctrl+G | Go to a section of the page |\n"
-			L"| Ctrl+D | Add the page to the favorites (or remove it) |\n"
+				L"| Ctrl+D | Add the page to the favorites (or remove it) |\n"
+			L"| Ctrl+Shift+C | Copy the page's name, such as fork(2) |\n"
 			L"| Ctrl+click, middle click, Ctrl+Enter | Open the index's page in a new tab |\n"
 			L"| Ctrl+click | Open a link in a new tab |\n"
 			L"| Ctrl+T, Ctrl+W, middle click | New tab, close the tab |\n"
@@ -309,7 +428,9 @@ void CMainFrame::ShowWelcome(CPagePane& pane) {
 	}
 	else {
 		text += L"No man page database is open.\n\n"
-			L"Build one on Linux (WSL works) with the script in the repository's `tools` folder:\n\n"
+			L"Download `mandb.zip` from the [releases](https://github.com/zodiacon/ManBrowser/releases) (the pages of "
+			L"Ubuntu), or build one from the pages of your own Linux (WSL works) with the script in the repository's "
+			L"`tools` folder:\n\n"
 			L"```sh\npython3 build_mandb.py -o mandb.sqlite\n```\n\n"
 			L"Then put `mandb.sqlite` next to `ManBrowser.exe`, or open it with **File > Open Database** (**Ctrl+O**).\n";
 		pane.Status = L"No database";
@@ -399,6 +520,8 @@ LRESULT CMainFrame::OnTabContextMenu(int, LPNMHDR hdr, BOOL&) {
 	menu.CreatePopupMenu();
 	menu.AppendMenu(MF_STRING, ID_FILE_NEWTAB, L"&New Tab\tCtrl+T");
 	if (onTab) {
+		if (PaneAt(index)->PageId)
+			menu.AppendMenu(MF_STRING, ID_EDIT_COPYNAME, L"Copy Page &Name");
 		menu.AppendMenu(MF_SEPARATOR);
 		menu.AppendMenu(MF_STRING, ID_FILE_CLOSETAB, L"&Close Tab\tCtrl+W");
 		menu.AppendMenu(MF_STRING | (m_Tabs.GetPageCount() > 1 ? 0 : MF_GRAYED), ID_TAB_CLOSEOTHERS, L"Close &Other Tabs");
@@ -409,6 +532,9 @@ LRESULT CMainFrame::OnTabContextMenu(int, LPNMHDR hdr, BOOL&) {
 			break;
 		case ID_FILE_CLOSETAB:
 			CloseTab(index);
+			break;
+		case ID_EDIT_COPYNAME:
+			CopyPageName(PaneAt(index));
 			break;
 		case ID_TAB_CLOSEOTHERS:
 			for (int i = m_Tabs.GetPageCount() - 1; i >= 0; i--)
@@ -734,6 +860,25 @@ LRESULT CMainFrame::OnEditSelectAll(WORD, WORD, HWND, BOOL&) {
 	return 0;
 }
 
+// the name of the tab's page, fork(2), on the clipboard
+bool CMainFrame::CopyPageName(CPagePane const* pane) {
+	auto page = pane && pane->PageId ? m_Db.GetPage(pane->PageId) : std::nullopt;
+	if (!page) {
+		::MessageBeep(MB_OK);
+		return false;
+	}
+	auto name = page->Name + L"(" + page->Section + L")";
+	if (!CopyTextToClipboard(m_hWnd, name))
+		return false;
+	SetStatus((L"Copied " + name).c_str());
+	return true;
+}
+
+LRESULT CMainFrame::OnEditCopyName(WORD, WORD, HWND, BOOL&) {
+	CopyPageName(ActivePane());
+	return 0;
+}
+
 LRESULT CMainFrame::OnEditFind(WORD, WORD, HWND, BOOL&) {
 	if (auto pane = ActivePane())
 		pane->FocusFind();
@@ -790,12 +935,14 @@ LRESULT CMainFrame::OnOptionsDarkMode(WORD, WORD, HWND, BOOL&) {
 	return 0;
 }
 
-// the face and size of the pages' text (the code keeps its monospace font); the view's own when none was chosen
+// the face and size of the pages' text, and the face of their code (its size follows the text's); the view's own
+// when none was chosen
 void CMainFrame::ApplyTextFont(CMarkdownViewCtrl& view) {
 	auto& settings = AppSettings::Get();
 	MDVSTYLE style{};
-	style.mask = MDVSM_FONT | MDVSM_FONTSIZE;
+	style.mask = MDVSM_FONT | MDVSM_FONTSIZE | MDVSM_CODEFONT;
 	wcsncpy_s(style.szFont, settings.FontName().c_str(), _TRUNCATE);
+	wcsncpy_s(style.szCodeFont, settings.CodeFontName().c_str(), _TRUNCATE);
 	int size = settings.FontSize();
 	style.fontSize = size > 0 ? size / 10.0f * 96 / 72 : 16;	// points to DIPs
 	view.SetTextStyle(style);
@@ -821,8 +968,37 @@ LRESULT CMainFrame::OnOptionsFont(WORD, WORD, HWND, BOOL&) {
 		return 0;
 	settings.FontName(dlg.GetFaceName());
 	settings.FontSize(dlg.GetSize());
+	ApplyTextFonts();
+	return 0;
+}
+
+void CMainFrame::ApplyTextFonts() {
 	for (int i = 0; i < m_Tabs.GetPageCount(); i++)
 		ApplyTextFont(PaneAt(i)->View());
+}
+
+// a monospace face only; the size is the text's (Options > Font)
+LRESULT CMainFrame::OnOptionsCodeFont(WORD, WORD, HWND, BOOL&) {
+	auto& settings = AppSettings::Get();
+	auto name = settings.CodeFontName();
+	LOGFONT lf{};
+	wcsncpy_s(lf.lfFaceName, name.empty() ? L"Cascadia Mono" : name.c_str(), _TRUNCATE);
+	lf.lfWeight = FW_NORMAL;
+	lf.lfCharSet = DEFAULT_CHARSET;
+	CCodeFontDialog dlg(&lf, m_hWnd);
+	if (dlg.DoModal() != IDOK)
+		return 0;
+	settings.CodeFontName(dlg.GetFaceName());
+	ApplyTextFonts();
+	return 0;
+}
+
+LRESULT CMainFrame::OnOptionsResetFonts(WORD, WORD, HWND, BOOL&) {
+	auto& settings = AppSettings::Get();
+	settings.FontName(L"");
+	settings.FontSize(0);
+	settings.CodeFontName(L"");
+	ApplyTextFonts();
 	return 0;
 }
 

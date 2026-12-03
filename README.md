@@ -4,7 +4,8 @@ A Windows browser for Linux man pages: a C++/WTL app that reads the pages as Mar
 on Linux.
 
 - **Index** (left): a tree with a node per section (1 User Commands, 2 System Calls, ...) holding its pages and
-  aliases, with a filter box (Ctrl+L; Enter opens the first match).
+  aliases, with a filter box (Ctrl+L; Enter opens the first match). The filter and the open sections come back the next
+  time.
 - **Pages** (right): tabs, each with WTLHelper's Markdown view, find as you type (Ctrl+F, F3, Shift+F3) with every
   match shaded, and its own history (Alt+Left, Alt+Right). `man:` cross references open the page they name; Ctrl+click
   or the link's menu opens it in a new tab, as do Ctrl+click, middle click, Ctrl+Enter and the menu in the index. Ctrl+T, Ctrl+W
@@ -18,8 +19,12 @@ on Linux.
 - **Favorites** (Ctrl+D adds the page or removes it) and **Go > Recent Pages** (the last 20, from every tab): kept by
   name and section, so they outlive a rebuilt database; Ctrl+click on one opens it in a new tab.
 - A middle click on a tab closes it.
+- Edit > Copy Page Name (Ctrl+Shift+C, and the menus of the page and of a tab) copies `fork(2)`; Copy Link on a link copies
+  the page it names (`man:fork(2)` as `fork(2)`) or the web address.
 - A toolbar (View > Toolbar) with Back and Forward (the active tab's history), opening a database, copying, and finding; the menus carry the same icons (`ManBrowser/Res`).
-- Options > Font picks the font and size of the pages' text (code stays monospace); Options > Dark Mode switches to the dark mode through WTLHelper. Per-monitor DPI aware.
+- Options > Font picks the font and size of the pages' text, Options > Code Font the monospace font of their code
+  (synopses, examples; its size follows the text's), and Options > Reset Fonts goes back to the view's own. Options >
+  Dark Mode switches to the dark mode through WTLHelper. Per-monitor DPI aware.
 
 ## Building
 
@@ -30,17 +35,40 @@ on Linux.
   `vcpkg install detours:x64-windows-static wil:x64-windows-static`.
 - Open `ManBrowser.sln`, or `msbuild ManBrowser.sln -p:Configuration=Release -p:Platform=x64`.
 
+## Command line
+
+```
+ManBrowser [section] name...
+ManBrowser name(section)...
+```
+
+Opens each page in a tab, after the tabs of last time: `ManBrowser fork`, `ManBrowser 2 fork wait` (a section applies to
+the names after it, as in `man`), `ManBrowser printf(3) man:open(2)`. A name with no page opens a search for it. If
+ManBrowser is running, its window opens the pages and comes to the front. `ManBrowser -h` shows this.
+
 ## The database
 
-Build it on Linux (WSL works) with `tools/build_mandb.py` (see `tools/README.md`), then put `mandb.sqlite` next to
-`ManBrowser.exe` or open it with File > Open Database (the path is remembered). Settings are kept under
-`HKCU\SOFTWARE\ScorpioSoftware\ManBrowser`.
+Every [release](https://github.com/zodiacon/ManBrowser/releases) has `mandb.zip`: the pages of a fresh Ubuntu with
+the packages in `tools/release-packages.txt` (the man-pages project, POSIX, the toolchain, debugging and system tools).
+Or build one from the pages of your own Linux (WSL works) with `tools/build_mandb.py` (see `tools/README.md`). Put
+`mandb.sqlite` next to `ManBrowser.exe` or open it with File > Open Database (the path is remembered). Settings are
+kept under `HKCU\SOFTWARE\ScorpioSoftware\ManBrowser`.
+
+## Tests and CI
+
+`python3 -m unittest discover -s tools/tests -v` tests the conversion of roff to Markdown (the tables need groff, so
+on Windows those are skipped). GitHub Actions (`.github/workflows`):
+
+- `ci.yml`, on every push and pull request: the tests on Ubuntu, and the app built, Debug and Release, on
+  `windows-2025` (Visual Studio 2026). A published release gets `ManBrowser-x64.zip`.
+- `database.yml`, on a published release (or by hand): `tools/build_release_db.sh` in an `ubuntu:26.04` container,
+  and `mandb.zip` attached to the release.
 
 ## Source
 
 | File | |
 |---|---|
-| `ManBrowser/ManBrowser.cpp` | `wWinMain`: settings, dark mode, the message loop |
+| `ManBrowser/ManBrowser.cpp` | `wWinMain`: settings, dark mode, the command line (to the running ManBrowser), the message loop |
 | `ManBrowser/MainFrm.*` | the frame: splitter, toolbar, menus, the tabs and navigation, opening the database |
 | `ManBrowser/IndexPane.*` | the filter box and the section tree |
 | `ManBrowser/PagePane.*` | a tab: the find box, the Markdown view and its menu, the tab's history |
@@ -48,3 +76,5 @@ Build it on Linux (WSL works) with `tools/build_mandb.py` (see `tools/README.md`
 | `ManBrowser/AboutDlg.*` | Help > About: version, copyright, the GitHub link and the open database |
 | `ManBrowser/ManDatabase.*` | read-only SQLite access: entries, pages, resolving `name(section)` |
 | `tools/build_mandb.py` | converts man pages (roff) to Markdown and writes the database |
+| `tools/tests/` | the converter's tests |
+| `tools/build_release_db.sh` | the database of the releases, built in a container (`tools/release-packages.txt`) |

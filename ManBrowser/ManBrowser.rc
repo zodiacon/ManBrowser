@@ -41,6 +41,7 @@ BEGIN
     BEGIN
         MENUITEM "&Copy\tCtrl+C",               ID_EDIT_COPY
         MENUITEM "Select &All\tCtrl+A",         ID_EDIT_SELECT_ALL
+        MENUITEM "Copy Page &Name\tCtrl+Shift+C", ID_EDIT_COPYNAME
         MENUITEM SEPARATOR
         MENUITEM "&Find in Page...\tCtrl+F",    ID_EDIT_FIND
         MENUITEM "Find &Next\tF3",              ID_EDIT_FINDNEXT
@@ -79,6 +80,8 @@ BEGIN
     POPUP "&Options"
     BEGIN
         MENUITEM "&Font...",                    ID_OPTIONS_FONT
+        MENUITEM "&Code Font...",               ID_OPTIONS_CODEFONT
+        MENUITEM "&Reset Fonts",                ID_OPTIONS_RESETFONTS
         MENUITEM SEPARATOR
         MENUITEM "&Dark Mode",                  ID_OPTIONS_DARKMODE
     END
@@ -140,6 +143,7 @@ BEGIN
     VK_F4,          ID_FILE_CLOSETAB,       VIRTKEY, CONTROL, NOINVERT
     "F",            ID_EDIT_FIND,           VIRTKEY, CONTROL, NOINVERT
     "F",            ID_EDIT_SEARCH,         VIRTKEY, SHIFT, CONTROL, NOINVERT
+    "C",            ID_EDIT_COPYNAME,       VIRTKEY, SHIFT, CONTROL, NOINVERT
     "G",            ID_GO_SECTION,          VIRTKEY, CONTROL, NOINVERT
     VK_F3,          ID_EDIT_FINDNEXT,       VIRTKEY, NOINVERT
     VK_F3,          ID_EDIT_FINDPREV,       VIRTKEY, SHIFT, NOINVERT
@@ -209,6 +213,7 @@ BEGIN
     ID_APP_EXIT             "Quit ManBrowser\nExit"
     ID_EDIT_COPY            "Copy the selection\nCopy (Ctrl+C)"
     ID_EDIT_SELECT_ALL      "Select the whole page\nSelect All (Ctrl+A)"
+    ID_EDIT_COPYNAME        "Copy the name of the tab's page, such as fork(2)\nCopy Page Name (Ctrl+Shift+C)"
     ID_EDIT_FIND            "Find text in the page\nFind in Page (Ctrl+F)"
     ID_EDIT_FINDNEXT        "Find the next match\nFind Next (F3)"
     ID_EDIT_FINDPREV        "Find the previous match\nFind Previous (Shift+F3)"
@@ -220,5 +225,7 @@ BEGIN
     ID_GO_FORWARD           "Go forward to the next page of the tab\nForward (Alt+Right)"
     ID_VIEW_STATUS_BAR      "Show or hide the status bar\nStatus Bar"
     ID_OPTIONS_FONT         "Choose the font of the pages' text\nFont"
+    ID_OPTIONS_CODEFONT     "Choose the monospace font of the pages' code (synopses, examples, names)\nCode Font"
+    ID_OPTIONS_RESETFONTS   "Go back to the view's own fonts (Segoe UI, and Cascadia Mono or Consolas)\nReset Fonts"
     ID_OPTIONS_DARKMODE     "Switch between the dark and the light mode\nDark Mode"
 END

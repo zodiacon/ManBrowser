@@ -1,0 +1,40 @@
+name: Database
+
+# mandb.sqlite, zipped: built from the man pages of a fresh Ubuntu (tools/build_release_db.sh and
+# tools/release-packages.txt) and attached to every release. Run by hand, it's an artifact of the run.
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the database
+        run: sh tools/build_release_db.sh out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mandb
+          path: out/mandb.zip
+          compression-level: 0
+
+  attach:
+    needs: build
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mandb
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" mandb.zip --clobber --repo "${{ github.repository }}"
