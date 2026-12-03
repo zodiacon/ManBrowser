@@ -42,8 +42,10 @@ jobs:
           # (the manifest's baseline is a commit of vcpkg's history: all of it)
           if ((git -C $vcpkg rev-parse --is-shallow-repository) -eq 'true') { git -C $vcpkg fetch -q --unshallow }
           & "$vcpkg\vcpkg" integrate install
-          # WTLHelper's own projects use classic mode; the app's packages come from vcpkg.json as it builds
-          & "$vcpkg\vcpkg" install detours:x64-windows-static wil:x64-windows-static
+          # WTLHelper's own projects use classic mode (--classic: the vcpkg.json here would make it manifest mode); the
+          # app's packages come from vcpkg.json as it builds
+          & "$vcpkg\vcpkg" install --classic detours:x64-windows-static wil:x64-windows-static
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       - name: Build
         shell: pwsh
