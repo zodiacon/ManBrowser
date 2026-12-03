@@ -51,6 +51,8 @@ public:
 		COMMAND_ID_HANDLER(ID_FILE_OPENDATABASE, OnOpenDatabase)
 		COMMAND_ID_HANDLER(ID_FILE_NEWTAB, OnNewTab)
 		COMMAND_ID_HANDLER(ID_FILE_CLOSETAB, OnCloseTab)
+		COMMAND_ID_HANDLER(ID_FILE_EXPORTPAGE, OnFileExport)
+		COMMAND_ID_HANDLER(ID_FILE_PRINTPAGE, OnFilePrint)
 		COMMAND_ID_HANDLER(ID_EDIT_COPY, OnEditCopy)
 		COMMAND_ID_HANDLER(ID_EDIT_SELECT_ALL, OnEditSelectAll)
 		COMMAND_ID_HANDLER(ID_EDIT_COPYNAME, OnEditCopyName)
@@ -102,6 +104,8 @@ private:
 	LRESULT OnOpenDatabase(WORD, WORD, HWND, BOOL&);
 	LRESULT OnNewTab(WORD, WORD, HWND, BOOL&);
 	LRESULT OnCloseTab(WORD, WORD, HWND, BOOL&);
+	LRESULT OnFileExport(WORD, WORD, HWND, BOOL&);
+	LRESULT OnFilePrint(WORD, WORD, HWND, BOOL&);
 	LRESULT OnEditCopy(WORD, WORD, HWND, BOOL&);
 	LRESULT OnEditSelectAll(WORD, WORD, HWND, BOOL&);
 	LRESULT OnEditCopyName(WORD, WORD, HWND, BOOL&);
@@ -142,6 +146,9 @@ private:
 	void SaveTabs();
 	void OpenArgs(std::vector<std::wstring> const& args);
 	bool CopyPageName(CPagePane const* pane);
+	// export and print: what the tab shows, its title (fork(2)) and its file's name (fork.2)
+	void PageNames(CPagePane const& pane, std::wstring& title, std::wstring& fileName) const;
+	std::wstring PageHtml(CPagePane& pane, bool print) const;
 
 	// the tabs
 	CPagePane* NewTab();

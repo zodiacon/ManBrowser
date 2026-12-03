@@ -23,6 +23,7 @@ public:
 		SETTING(SearchFlags, 3, SettingType::Int32);	// its SearchFlags (whole words, ignoring case)
 		SETTING_STRING(IndexFilter, L"");			// the index's filter
 		SETTING_STRING(IndexExpanded, L"");			// its open sections: their chapters ("23")
+		SETTING(ExportFormat, 1, SettingType::Int32);	// File > Export Page's last: 1 Markdown, 2 HTML, 3 plain text
 	END_SETTINGS
 
 	DEF_SETTING(DarkMode, bool)
@@ -42,4 +43,5 @@ public:
 	DEF_SETTING(SearchFlags, int)
 	DEF_SETTING_STRING(IndexFilter)
 	DEF_SETTING_STRING(IndexExpanded)
+	DEF_SETTING(ExportFormat, int)
 };

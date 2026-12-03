@@ -21,6 +21,10 @@ on Linux.
 - A middle click on a tab closes it.
 - Edit > Copy Page Name (Ctrl+Shift+C, and the menus of the page and of a tab) copies `fork(2)`; Copy Link on a link copies
   the page it names (`man:fork(2)` as `fork(2)`) or the web address.
+- File > Export Page (Ctrl+S) saves the tab's page as Markdown (its source), HTML (a page of its own, in the fonts of
+  Options > Font) or plain text; its links to other pages lead to `NAME.SECTION.md` or `.html` beside it, so pages
+  exported to one folder link to each other. File > Print (Ctrl+P) opens the HTML in the web browser, which prints it
+  (or saves a PDF).
 - A toolbar (View > Toolbar) with Back and Forward (the active tab's history), opening a database, copying, and finding; the menus carry the same icons (`ManBrowser/Res`).
 - Options > Font picks the font and size of the pages' text, Options > Code Font the monospace font of their code
   (synopses, examples; its size follows the text's), and Options > Reset Fonts goes back to the view's own. Options >

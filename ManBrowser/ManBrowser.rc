@@ -35,6 +35,9 @@ BEGIN
         MENUITEM "&New Tab\tCtrl+T",            ID_FILE_NEWTAB
         MENUITEM "&Close Tab\tCtrl+W",          ID_FILE_CLOSETAB
         MENUITEM SEPARATOR
+        MENUITEM "&Export Page...\tCtrl+S",     ID_FILE_EXPORTPAGE
+        MENUITEM "&Print...\tCtrl+P",           ID_FILE_PRINTPAGE
+        MENUITEM SEPARATOR
         MENUITEM "E&xit",                       ID_APP_EXIT
     END
     POPUP "&Edit"
@@ -141,6 +144,8 @@ BEGIN
     "T",            ID_FILE_NEWTAB,         VIRTKEY, CONTROL, NOINVERT
     "W",            ID_FILE_CLOSETAB,       VIRTKEY, CONTROL, NOINVERT
     VK_F4,          ID_FILE_CLOSETAB,       VIRTKEY, CONTROL, NOINVERT
+    "S",            ID_FILE_EXPORTPAGE,     VIRTKEY, CONTROL, NOINVERT
+    "P",            ID_FILE_PRINTPAGE,      VIRTKEY, CONTROL, NOINVERT
     "F",            ID_EDIT_FIND,           VIRTKEY, CONTROL, NOINVERT
     "F",            ID_EDIT_SEARCH,         VIRTKEY, SHIFT, CONTROL, NOINVERT
     "C",            ID_EDIT_COPYNAME,       VIRTKEY, SHIFT, CONTROL, NOINVERT
@@ -210,6 +215,8 @@ BEGIN
     ID_FILE_OPENDATABASE    "Open a man page database\nOpen Database (Ctrl+O)"
     ID_FILE_NEWTAB          "Open a tab with the start page\nNew Tab (Ctrl+T)"
     ID_FILE_CLOSETAB        "Close the tab\nClose Tab (Ctrl+W)"
+    ID_FILE_EXPORTPAGE      "Save the tab's page as Markdown, HTML or plain text\nExport Page (Ctrl+S)"
+    ID_FILE_PRINTPAGE       "Print the tab's page (from the web browser)\nPrint (Ctrl+P)"
     ID_APP_EXIT             "Quit ManBrowser\nExit"
     ID_EDIT_COPY            "Copy the selection\nCopy (Ctrl+C)"
     ID_EDIT_SELECT_ALL      "Select the whole page\nSelect All (Ctrl+A)"

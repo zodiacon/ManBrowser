@@ -60,6 +60,8 @@
 #define ID_LINK_COPY                32795
 #define ID_OPTIONS_CODEFONT         32796
 #define ID_OPTIONS_RESETFONTS       32797
+#define ID_FILE_EXPORTPAGE          32798
+#define ID_FILE_PRINTPAGE           32799
 #define ID_FAVORITE_FIRST           33000
 #define ID_FAVORITE_LAST            33099
 #define ID_RECENT_FIRST             33100
@@ -68,7 +70,7 @@
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE    209
-#define _APS_NEXT_COMMAND_VALUE     32798
+#define _APS_NEXT_COMMAND_VALUE     32800
 #define _APS_NEXT_CONTROL_VALUE     1019
 #define _APS_NEXT_SYMED_VALUE       101
 #endif

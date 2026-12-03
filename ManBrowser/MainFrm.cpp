@@ -9,6 +9,7 @@
 #include <ToolbarHelper.h>
 #include <format>
 #include <dlgs.h>
+#include <regex>
 
 namespace {
 	// the toolbar's buttons and images; its icons are 24 x 24 at 96 DPI
@@ -417,6 +418,7 @@ void CMainFrame::ShowWelcome(CPagePane& pane) {
 			L"| Ctrl+G | Go to a section of the page |\n"
 				L"| Ctrl+D | Add the page to the favorites (or remove it) |\n"
 			L"| Ctrl+Shift+C | Copy the page's name, such as fork(2) |\n"
+			L"| Ctrl+S, Ctrl+P | Export the page (Markdown, HTML, text), print it |\n"
 			L"| Ctrl+click, middle click, Ctrl+Enter | Open the index's page in a new tab |\n"
 			L"| Ctrl+click | Open a link in a new tab |\n"
 			L"| Ctrl+T, Ctrl+W, middle click | New tab, close the tab |\n"
@@ -876,6 +878,235 @@ bool CMainFrame::CopyPageName(CPagePane const* pane) {
 
 LRESULT CMainFrame::OnEditCopyName(WORD, WORD, HWND, BOOL&) {
 	CopyPageName(ActivePane());
+	return 0;
+}
+
+//
+// export and print
+//
+
+namespace {
+	std::string ToUtf8(std::wstring_view s) {
+		std::string utf8;
+		if (!s.empty()) {
+			int n = ::WideCharToMultiByte(CP_UTF8, 0, s.data(), (int)s.size(), nullptr, 0, nullptr, nullptr);
+			utf8.resize(n);
+			::WideCharToMultiByte(CP_UTF8, 0, s.data(), (int)s.size(), utf8.data(), n, nullptr, nullptr);
+		}
+		return utf8;
+	}
+
+	bool WriteUtf8File(std::wstring const& path, std::wstring_view text) {
+		auto utf8 = ToUtf8(text);
+		HANDLE hFile = ::CreateFile(path.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+		if (hFile == INVALID_HANDLE_VALUE)
+			return false;
+		DWORD written = 0;
+		bool ok = ::WriteFile(hFile, utf8.data(), (DWORD)utf8.size(), &written, nullptr) && written == utf8.size();
+		::CloseHandle(hFile);
+		return ok;
+	}
+
+	// a name made fit for a file's: what Windows doesn't allow becomes _
+	std::wstring SafeFileName(std::wstring name) {
+		for (auto& ch : name)
+			if (ch < 32 || wcschr(L"\\/:*?\"<>|", ch))
+				ch = L'_';
+		return name;
+	}
+
+	// for a link's address: UTF-8, %XX but for letters, digits and ._~+-
+	std::wstring PercentEncode(std::wstring_view s) {
+		std::wstring out;
+		for (unsigned char b : ToUtf8(s)) {
+			if (isalnum(b) || strchr("._~+-", b))
+				out += (wchar_t)b;
+			else
+				out += std::format(L"%{:02X}", b);
+		}
+		return out;
+	}
+
+	// the man:NAME(SECTION) links (re's first two groups) to NAME.SECTION.ext, the export of that page beside this one;
+	// before and after: what the link's address is between
+	std::wstring RewriteManLinks(std::wstring const& text, std::wregex const& re, PCWSTR before, PCWSTR ext, PCWSTR after) {
+		std::wstring out;
+		auto last = text.cbegin();
+		for (std::wsregex_iterator it(text.cbegin(), text.cend(), re), end; it != end; ++it) {
+			auto& m = *it;
+			out.append(last, m[0].first);
+			out += before + PercentEncode(SafeFileName(m[1].str() + L"." + m[2].str())) + ext + after;
+			last = m[0].second;
+		}
+		out.append(last, text.cend());
+		return out;
+	}
+
+	// all of the view, as HTML or plain text (through its selection, put back after)
+	CString WholeView(CMarkdownViewCtrl& view, bool html) {
+		bool hadSelection = view.HasSelection() != FALSE;
+		size_t anchor, caret;
+		view.GetSelection(anchor, caret);
+		view.SelectAll();
+		CString text = html ? view.GetSelectedHtml() : view.GetSelectedText();
+		if (hadSelection)
+			view.SetSelection(anchor, caret);
+		else
+			view.ClearSelection();
+		return text;
+	}
+
+	std::wstring HtmlEscape(std::wstring_view s) {
+		std::wstring out;
+		for (auto ch : s) {
+			switch (ch) {
+				case L'&': out += L"&amp;"; break;
+				case L'<': out += L"&lt;"; break;
+				case L'>': out += L"&gt;"; break;
+				case L'"': out += L"&quot;"; break;
+				default: out += ch; break;
+			}
+		}
+		return out;
+	}
+
+	// a font's name for CSS, quoted, then a comma (nothing for none)
+	std::wstring CssFont(std::wstring const& name) {
+		if (name.empty())
+			return {};
+		std::wstring out = L"\"";
+		for (auto ch : name)
+			if (ch != L'"' && ch != L'\\' && ch != L'<')
+				out += ch;
+		return out + L"\", ";
+	}
+}
+
+void CMainFrame::PageNames(CPagePane const& pane, std::wstring& title, std::wstring& fileName) const {
+	if (auto page = pane.PageId ? m_Db.GetPage(pane.PageId) : std::nullopt) {
+		title = page->Name + L"(" + page->Section + L")";
+		fileName = SafeFileName(page->Name + L"." + page->Section);
+	}
+	else if (!pane.Query.empty()) {
+		title = L"Search: " + pane.Query;
+		fileName = L"search";
+	}
+	else {
+		title = fileName = L"ManBrowser";
+	}
+}
+
+// a page of its own: the view's HTML, styled close to the view (its fonts), for the screen and for paper. The
+// man: links lead to NAME.SECTION.html beside it (pages exported to one folder link to each other). print: it prints
+// itself once it's loaded
+std::wstring CMainFrame::PageHtml(CPagePane& pane, bool print) const {
+	std::wstring title, fileName;
+	PageNames(pane, title, fileName);
+	static std::wregex const manLink(LR"re(href="man:([^"(]+)\(([^")]+)\)")re");
+	auto body = RewriteManLinks(std::wstring(WholeView(pane.View(), true)), manLink, L"href=\"", L".html", L"\"");
+
+	auto& settings = AppSettings::Get();
+	std::wstring html = L"<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n"
+		L"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+		L"<meta name=\"generator\" content=\"ManBrowser\">\n<title>" + HtmlEscape(title) + L"</title>\n<style>\n"
+		L"body { font: 11pt/1.5 " + CssFont(settings.FontName()) + L"\"Segoe UI\", system-ui, sans-serif; color: #1f2328; "
+		L"max-width: 52em; margin: 2em auto; padding: 0 1em; }\n"
+		L"code, pre, kbd { font-family: " + CssFont(settings.CodeFontName()) + L"\"Cascadia Mono\", Consolas, monospace; "
+		L"font-size: 0.92em; }\n"
+		L"pre { background: #f6f8fa; padding: 0.75em 1em; border-radius: 6px; overflow-x: auto; }\n"
+		L"pre code { font-size: 1em; }\n"
+		L":not(pre) > code { background: #eff1f3; padding: 0.1em 0.3em; border-radius: 4px; }\n"
+		L"h1, h2, h3, h4 { line-height: 1.25; }\n"
+		L"h2 { border-bottom: 1px solid #d8dee4; padding-bottom: 0.2em; }\n"
+		L"table { border-collapse: collapse; margin: 1em 0; }\n"
+		L"th, td { border: 1px solid #d0d7de; padding: 0.3em 0.6em; vertical-align: top; text-align: left; }\n"
+		L"blockquote { margin: 0 0 1em; padding: 0 1em; color: #59636e; border-left: 0.25em solid #d0d7de; }\n"
+		L"a { color: #0969da; }\n"
+		L"@media print {\n"
+		L"  body { margin: 0; max-width: none; font-size: 10pt; }\n"
+		L"  pre { white-space: pre-wrap; break-inside: avoid; }\n"
+		L"  table { break-inside: avoid; }\n"
+		L"  h1, h2, h3, h4 { break-after: avoid; }\n"
+		L"  a { color: inherit; text-decoration: none; }\n"
+		L"}\n</style>\n</head>\n<body>\n" + body + L"</body>\n";
+	if (print)
+		html += L"<script>addEventListener(\"load\", () => print());</script>\n";
+	return html + L"</html>\n";
+}
+
+// File > Export Page: Markdown (the page's source, its man: links to NAME.SECTION.md), HTML or plain text
+LRESULT CMainFrame::OnFileExport(WORD, WORD, HWND, BOOL&) {
+	auto pane = ActivePane();
+	if (!pane)
+		return 0;
+	static PCWSTR const extensions[] = { L"md", L"html", L"txt" };
+	auto& settings = AppSettings::Get();
+	int format = std::clamp(settings.ExportFormat(), 1, 3);
+	std::wstring title, fileName;
+	PageNames(*pane, title, fileName);
+	fileName += L".";
+	fileName += extensions[format - 1];
+
+	CFileDialog dlg(FALSE, extensions[format - 1], fileName.c_str(), OFN_OVERWRITEPROMPT | OFN_HIDEREADONLY | OFN_PATHMUSTEXIST,
+		L"Markdown (*.md)\0*.md;*.markdown\0HTML (*.html)\0*.html;*.htm\0Plain text (*.txt)\0*.txt\0", m_hWnd);
+	dlg.m_ofn.nFilterIndex = format;
+	if (dlg.DoModal() != IDOK)
+		return 0;
+	std::wstring path = dlg.m_szFileName;
+	format = std::clamp((int)dlg.m_ofn.nFilterIndex, 1, 3);
+	// an extension typed says the format, over the list's
+	if (auto dot = path.find_last_of(L".\\"); dot != std::wstring::npos && path[dot] == L'.') {
+		auto ext = path.c_str() + dot;
+		if (!_wcsicmp(ext, L".md") || !_wcsicmp(ext, L".markdown"))
+			format = 1;
+		else if (!_wcsicmp(ext, L".html") || !_wcsicmp(ext, L".htm"))
+			format = 2;
+		else if (!_wcsicmp(ext, L".txt"))
+			format = 3;
+	}
+	settings.ExportFormat(format);
+
+	std::wstring text;
+	switch (format) {
+		case 1: {
+			static std::wregex const manLink(LR"(\]\(man:([^()\s]+)\(([^()\s]+)\)\))");
+			text = RewriteManLinks(std::wstring(pane->View().GetText()), manLink, L"](", L".md", L")");
+			break;
+		}
+		case 2: text = PageHtml(*pane, false); break;
+		default: text = WholeView(pane->View(), false); break;
+	}
+	if (!WriteUtf8File(path, text)) {
+		AtlMessageBox(m_hWnd, std::format(L"Can't write {}.", path).c_str(), IDR_MAINFRAME, MB_ICONERROR);
+		return 0;
+	}
+	SetStatus((L"Exported " + title + L" to " + path).c_str());
+	return 0;
+}
+
+// File > Print: the page as HTML, in a temporary file opened in the web browser, which prints it (its print dialog: a
+// printer, or a PDF)
+LRESULT CMainFrame::OnFilePrint(WORD, WORD, HWND, BOOL&) {
+	auto pane = ActivePane();
+	if (!pane)
+		return 0;
+	std::wstring title, fileName;
+	PageNames(*pane, title, fileName);
+	WCHAR temp[MAX_PATH];
+	if (!::GetTempPath(_countof(temp), temp))
+		return 0;
+	std::wstring folder = std::wstring(temp) + L"ManBrowser";
+	::CreateDirectory(folder.c_str(), nullptr);
+	auto path = folder + L"\\" + fileName + L".html";
+	if (!WriteUtf8File(path, PageHtml(*pane, true))) {
+		AtlMessageBox(m_hWnd, std::format(L"Can't write {}.", path).c_str(), IDR_MAINFRAME, MB_ICONERROR);
+		return 0;
+	}
+	if ((INT_PTR)::ShellExecute(m_hWnd, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL) <= 32) {
+		AtlMessageBox(m_hWnd, L"No web browser opened the page to print it.", IDR_MAINFRAME, MB_ICONERROR);
+		return 0;
+	}
+	SetStatus((L"Opened " + title + L" in the web browser to print").c_str());
 	return 0;
 }
 
