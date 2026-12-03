@@ -64,6 +64,17 @@ BEGIN
         MENUITEM SEPARATOR
         MENUITEM "Filter &Index\tCtrl+L",       ID_GO_INDEX
         MENUITEM "&Section...\tCtrl+G",         ID_GO_SECTION
+        MENUITEM SEPARATOR
+        POPUP "&Recent Pages"
+        BEGIN
+            MENUITEM "(none)",                  ID_RECENT_EMPTY, GRAYED
+        END
+    END
+    POPUP "F&avorites"
+    BEGIN
+        MENUITEM "&Add to Favorites\tCtrl+D",   ID_FAVORITES_TOGGLE
+        MENUITEM SEPARATOR
+        MENUITEM "(none)",                      ID_FAVORITES_EMPTY, GRAYED
     END
     POPUP "&Options"
     BEGIN
@@ -137,6 +148,7 @@ BEGIN
     VK_BROWSER_BACK,    ID_GO_BACK,         VIRTKEY, NOINVERT
     VK_BROWSER_FORWARD, ID_GO_FORWARD,      VIRTKEY, NOINVERT
     "L",            ID_GO_INDEX,            VIRTKEY, CONTROL, NOINVERT
+    "D",            ID_FAVORITES_TOGGLE,    VIRTKEY, CONTROL, NOINVERT
     VK_OEM_PLUS,    ID_VIEW_ZOOMIN,         VIRTKEY, CONTROL, NOINVERT
     VK_ADD,         ID_VIEW_ZOOMIN,         VIRTKEY, CONTROL, NOINVERT
     VK_OEM_MINUS,   ID_VIEW_ZOOMOUT,        VIRTKEY, CONTROL, NOINVERT
@@ -204,6 +216,7 @@ BEGIN
     ID_GO_SECTION           "Go to a section of the page\nSection (Ctrl+G)"
     ID_VIEW_TOOLBAR         "Show or hide the toolbar\nToolbar"
     ID_GO_BACK              "Go back to the previous page of the tab\nBack (Alt+Left)"
+    ID_FAVORITES_TOGGLE     "Add the page to the favorites, or remove it\nFavorite (Ctrl+D)"
     ID_GO_FORWARD           "Go forward to the next page of the tab\nForward (Alt+Right)"
     ID_VIEW_STATUS_BAR      "Show or hide the status bar\nStatus Bar"
     ID_OPTIONS_FONT         "Choose the font of the pages' text\nFont"

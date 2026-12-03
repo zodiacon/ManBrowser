@@ -15,6 +15,9 @@ on Linux.
   with it. The page a result opens has the query's word found and shaded, matched the same way.
 - **Sections** (Ctrl+G, the list at the right of the page): the page's headings; picking one scrolls to it, and the list
   follows as the page scrolls.
+- **Favorites** (Ctrl+D adds the page or removes it) and **Go > Recent Pages** (the last 20, from every tab): kept by
+  name and section, so they outlive a rebuilt database; Ctrl+click on one opens it in a new tab.
+- A middle click on a tab closes it.
 - A toolbar (View > Toolbar) with Back and Forward (the active tab's history), opening a database, copying, and finding; the menus carry the same icons (`ManBrowser/Res`).
 - Options > Font picks the font and size of the pages' text (code stays monospace); Options > Dark Mode switches to the dark mode through WTLHelper. Per-monitor DPI aware.
 

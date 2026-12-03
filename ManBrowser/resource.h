@@ -53,11 +53,18 @@
 #define ID_OPTIONS_FONT             32788
 #define ID_EDIT_SEARCH              32789
 #define ID_GO_SECTION               32790
+#define ID_FAVORITES_TOGGLE         32791
+#define ID_FAVORITES_EMPTY          32792
+#define ID_RECENT_EMPTY             32793
+#define ID_FAVORITE_FIRST           33000
+#define ID_FAVORITE_LAST            33099
+#define ID_RECENT_FIRST             33100
+#define ID_RECENT_LAST              33119
 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NEXT_RESOURCE_VALUE    209
-#define _APS_NEXT_COMMAND_VALUE     32791
+#define _APS_NEXT_COMMAND_VALUE     32794
 #define _APS_NEXT_CONTROL_VALUE     1019
 #define _APS_NEXT_SYMED_VALUE       101
 #endif

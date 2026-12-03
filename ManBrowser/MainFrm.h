@@ -37,6 +37,7 @@ public:
 		MESSAGE_HANDLER(WM_DESTROY, OnDestroy)
 		MESSAGE_HANDLER(WM_DPICHANGED, OnDpiChanged)
 		MESSAGE_HANDLER(WM_RESTORE_TABS, OnRestoreTabs)
+		MESSAGE_HANDLER(WM_INITMENUPOPUP, OnInitMenuPopup)
 		NOTIFY_CODE_HANDLER(TBVN_PAGEACTIVATED, OnTabActivated)
 		NOTIFY_CODE_HANDLER(TBVN_TABCLOSEBTN, OnTabCloseButton)
 		NOTIFY_CODE_HANDLER(TBVN_CONTEXTMENU, OnTabContextMenu)
@@ -62,6 +63,9 @@ public:
 		COMMAND_ID_HANDLER(ID_GO_FORWARD, OnGoForward)
 		COMMAND_ID_HANDLER(ID_GO_INDEX, OnGoIndex)
 		COMMAND_ID_HANDLER(ID_APP_ABOUT, OnAppAbout)
+		COMMAND_ID_HANDLER(ID_FAVORITES_TOGGLE, OnFavoritesToggle)
+		COMMAND_RANGE_HANDLER(ID_FAVORITE_FIRST, ID_FAVORITE_LAST, OnOpenSavedPage)
+		COMMAND_RANGE_HANDLER(ID_RECENT_FIRST, ID_RECENT_LAST, OnOpenSavedPage)
 		CHAIN_MSG_MAP(CUpdateUI<CMainFrame>)
 		CHAIN_MSG_MAP(CFrameWindowImpl<CMainFrame>)
 	END_MSG_MAP()
@@ -102,6 +106,21 @@ private:
 	LRESULT OnGoForward(WORD, WORD, HWND, BOOL&);
 	LRESULT OnGoIndex(WORD, WORD, HWND, BOOL&);
 	LRESULT OnAppAbout(WORD, WORD, HWND, BOOL&);
+	LRESULT OnInitMenuPopup(UINT, WPARAM, LPARAM, BOOL&);
+	LRESULT OnFavoritesToggle(WORD, WORD, HWND, BOOL&);
+	LRESULT OnOpenSavedPage(WORD, WORD id, HWND, BOOL&);
+
+	// a page in the favorites or the recent pages: by name and section (a database built again has other ids)
+	struct SavedPage {
+		std::wstring Name, Section, Summary;
+		bool Is(ManPage const& page) const {
+			return Name == page.Name && Section == page.Section;
+		}
+	};
+	static std::vector<SavedPage> ParseSavedPages(std::wstring const& text);
+	static std::wstring FormatSavedPages(std::vector<SavedPage> const& pages);
+	void FillSavedPagesMenu(CMenuHandle menu, int keep, std::vector<SavedPage> const& pages, UINT firstId, UINT emptyId);
+	void AddRecent(ManPage const& page);
 
 	bool OpenDatabase(PCWSTR path, bool quiet);
 	void OpenStartupDatabase();
@@ -141,4 +160,7 @@ private:
 	CFont m_Font;
 	UINT m_Dpi{ 96 };
 	int m_Zoom{ 100 };      // all the tabs'
+	std::vector<SavedPage> m_Favorites;     // in the order they were added
+	std::vector<SavedPage> m_Recent;        // the latest first
+	static constexpr int MaxRecent = ID_RECENT_LAST - ID_RECENT_FIRST + 1;
 };

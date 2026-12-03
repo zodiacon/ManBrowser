@@ -40,6 +40,14 @@ namespace {
 
 BOOL CMainFrame::PreTranslateMessage(MSG* pMsg) {
 	// (the tab view: Ctrl+Tab, Ctrl+Shift+Tab, then the active page's keys)
+	// a middle click on a tab closes it
+	if (pMsg->message == WM_MBUTTONUP && pMsg->hwnd == m_Tabs.m_tab) {
+		TCHITTESTINFO hti{ { GET_X_LPARAM(pMsg->lParam), GET_Y_LPARAM(pMsg->lParam) } };
+		if (int index = m_Tabs.m_tab.HitTest(&hti); index >= 0) {
+			CloseTab(index);
+			return TRUE;
+		}
+	}
 	if (m_Index.PreTranslateMessage(pMsg) || m_Tabs.PreTranslateMessage(pMsg))
 		return TRUE;
 	return CFrameWindowImpl<CMainFrame>::PreTranslateMessage(pMsg);
@@ -57,6 +65,10 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	auto& settings = AppSettings::Get();
 	m_Dpi = DpiHelper::GetDpi(m_hWnd);
 	m_Zoom = std::clamp(settings.Zoom(), 25, 400);
+	m_Favorites = ParseSavedPages(settings.Favorites());
+	m_Recent = ParseSavedPages(settings.RecentPages());
+	if (m_Recent.size() > MaxRecent)
+		m_Recent.resize(MaxRecent);
 
 	CreateToolBar();
 	CreateSimpleStatusBar();
@@ -94,6 +106,8 @@ LRESULT CMainFrame::OnDestroy(UINT, WPARAM, LPARAM, BOOL& bHandled) {
 	settings.IndexWidth(::MulDiv(m_Splitter.GetSplitterPos(), 96, m_Dpi));
 	settings.Zoom(m_Zoom);
 	SaveTabs();
+	settings.Favorites(FormatSavedPages(m_Favorites));
+	settings.RecentPages(FormatSavedPages(m_Recent));
 
 	auto pLoop = _Module.GetMessageLoop();
 	pLoop->RemoveMessageFilter(this);
@@ -283,9 +297,10 @@ void CMainFrame::ShowWelcome(CPagePane& pane) {
 			L"| Ctrl+L | Filter the index |\n"
 			L"| Ctrl+Shift+F | Search all pages (in a new tab) |\n"
 			L"| Ctrl+G | Go to a section of the page |\n"
+			L"| Ctrl+D | Add the page to the favorites (or remove it) |\n"
 			L"| Ctrl+click, middle click, Ctrl+Enter | Open the index's page in a new tab |\n"
 			L"| Ctrl+click | Open a link in a new tab |\n"
-			L"| Ctrl+T, Ctrl+W | New tab, close the tab |\n"
+			L"| Ctrl+T, Ctrl+W, middle click | New tab, close the tab |\n"
 			L"| Ctrl+Tab, Ctrl+Shift+Tab | Next tab, previous tab |\n"
 			L"| Ctrl+F, F3, Shift+F3 | Find in the page |\n"
 			L"| Alt+Left, Alt+Right | Back, Forward (in the tab) |\n"
@@ -441,6 +456,7 @@ void CMainFrame::ShowPage(CPagePane& pane, int pageId, bool addToHistory) {
 	pane.ShowPage(*page);
 	pane.PageId = pageId;
 	pane.Query.clear();
+	AddRecent(*page);
 	if (addToHistory)
 		AddToHistory(pane);
 
@@ -817,6 +833,136 @@ void CMainFrame::SetStatus(PCWSTR text) {
 
 LRESULT CMainFrame::OnFileExit(WORD, WORD, HWND, BOOL&) {
 	PostMessage(WM_CLOSE);
+	return 0;
+}
+
+//
+// favorites and recent pages
+//
+
+std::vector<CMainFrame::SavedPage> CMainFrame::ParseSavedPages(std::wstring const& text) {
+	std::vector<SavedPage> pages;
+	for (size_t start = 0; start < text.size();) {
+		auto end = text.find(L'\n', start);
+		if (end == std::wstring::npos)
+			end = text.size();
+		std::wstring_view line(text.data() + start, end - start);
+		start = end + 1;
+		auto tab1 = line.find(L'\t');
+		if (tab1 == std::wstring_view::npos || tab1 == 0)
+			continue;
+		auto tab2 = line.find(L'\t', tab1 + 1);
+		SavedPage page;
+		page.Name = line.substr(0, tab1);
+		page.Section = line.substr(tab1 + 1, tab2 == std::wstring_view::npos ? std::wstring_view::npos : tab2 - tab1 - 1);
+		if (tab2 != std::wstring_view::npos)
+			page.Summary = line.substr(tab2 + 1);
+		pages.push_back(std::move(page));
+	}
+	return pages;
+}
+
+std::wstring CMainFrame::FormatSavedPages(std::vector<SavedPage> const& pages) {
+	auto clean = [](std::wstring s) {
+		std::replace_if(s.begin(), s.end(), [](WCHAR c) { return c == L'\t' || c == L'\n' || c == L'\r'; }, L' ');
+		return s;
+	};
+	std::wstring text;
+	for (auto const& page : pages)
+		text += clean(page.Name) + L'\t' + clean(page.Section) + L'\t' + clean(page.Summary) + L'\n';
+	return text;
+}
+
+// a page shown, in any tab: the first of the recent pages
+void CMainFrame::AddRecent(ManPage const& page) {
+	std::erase_if(m_Recent, [&](auto const& p) { return p.Is(page); });
+	m_Recent.insert(m_Recent.begin(), { page.Name, page.Section, page.Summary });
+	if (m_Recent.size() > MaxRecent)
+		m_Recent.resize(MaxRecent);
+}
+
+// the menu's items from position keep on: the pages ("&1 fork(2) - create a child process"), or a grayed (none)
+void CMainFrame::FillSavedPagesMenu(CMenuHandle menu, int keep, std::vector<SavedPage> const& pages, UINT firstId, UINT emptyId) {
+	while (menu.GetMenuItemCount() > keep)
+		menu.DeleteMenu(keep, MF_BYPOSITION);
+	if (pages.empty()) {
+		menu.AppendMenu(MF_STRING | MF_GRAYED, emptyId, L"(none)");
+		return;
+	}
+	for (size_t i = 0; i < pages.size(); i++) {
+		auto const& page = pages[i];
+		std::wstring text;
+		if (i < 9)
+			text = L"&" + std::to_wstring(i + 1) + L" ";
+		// (an & in a name is not a mnemonic)
+		for (auto c : page.Name + L"(" + page.Section + L")") {
+			if (c == L'&')
+				text += L'&';
+			text += c;
+		}
+		if (!page.Summary.empty()) {
+			auto summary = page.Summary.size() > 60 ? page.Summary.substr(0, 57) + L"..." : page.Summary;
+			std::replace(summary.begin(), summary.end(), L'&', L'+');
+			text += L"  —  " + summary;
+		}
+		menu.AppendMenu(MF_STRING, firstId + (UINT)i, text.c_str());
+	}
+}
+
+// the Favorites menu and Go > Recent Pages, as they open
+LRESULT CMainFrame::OnInitMenuPopup(UINT, WPARAM wParam, LPARAM, BOOL& bHandled) {
+	bHandled = FALSE;   // (the update UI's turn too)
+	CMenuHandle menu((HMENU)wParam);
+	if (menu.GetMenuItemCount() == 0)
+		return 0;
+	auto first = menu.GetMenuItemID(0);
+	if (first == ID_FAVORITES_TOGGLE) {
+		auto pane = ActivePane();
+		auto page = pane && pane->PageId ? m_Db.GetPage(pane->PageId) : std::nullopt;
+		bool favorite = page && std::ranges::any_of(m_Favorites, [&](auto const& p) { return p.Is(*page); });
+		std::wstring text = page ? (favorite ? L"&Remove " : L"&Add ") + page->Name + L"(" + page->Section + L")" +
+			(favorite ? L" from Favorites" : L" to Favorites") : L"&Add to Favorites";
+		text += L"\tCtrl+D";
+		menu.ModifyMenu(0, MF_BYPOSITION | MF_STRING | (page ? 0 : MF_GRAYED), ID_FAVORITES_TOGGLE, text.c_str());
+		FillSavedPagesMenu(menu, 2, m_Favorites, ID_FAVORITE_FIRST, ID_FAVORITES_EMPTY);
+	}
+	else if (first == ID_RECENT_EMPTY || (first >= ID_RECENT_FIRST && first <= ID_RECENT_LAST))
+		FillSavedPagesMenu(menu, 0, m_Recent, ID_RECENT_FIRST, ID_RECENT_EMPTY);
+	return 0;
+}
+
+// the page of the active tab in the favorites (at the end), or out of them
+LRESULT CMainFrame::OnFavoritesToggle(WORD, WORD, HWND, BOOL&) {
+	auto pane = ActivePane();
+	auto page = pane && pane->PageId ? m_Db.GetPage(pane->PageId) : std::nullopt;
+	if (!page) {
+		::MessageBeep(MB_OK);
+		return 0;
+	}
+	auto title = page->Name + L"(" + page->Section + L")";
+	if (std::erase_if(m_Favorites, [&](auto const& p) { return p.Is(*page); }))
+		SetStatus((title + L" removed from the favorites").c_str());
+	else {
+		m_Favorites.push_back({ page->Name, page->Section, page->Summary });
+		SetStatus((title + L" added to the favorites").c_str());
+	}
+	AppSettings::Get().Favorites(FormatSavedPages(m_Favorites));
+	return 0;
+}
+
+// a favorite or a recent page: in the active tab, or with Ctrl in a new one
+LRESULT CMainFrame::OnOpenSavedPage(WORD, WORD id, HWND, BOOL&) {
+	auto const& pages = id >= ID_RECENT_FIRST ? m_Recent : m_Favorites;
+	size_t index = id - (id >= ID_RECENT_FIRST ? ID_RECENT_FIRST : ID_FAVORITE_FIRST);
+	if (index >= pages.size())
+		return 0;
+	auto page = pages[index];      // (a copy: showing the page changes the recent pages)
+	if (int pageId = m_Db.Resolve(page.Name, page.Section))
+		OpenPage(pageId, ::GetKeyState(VK_CONTROL) < 0);
+	else {
+		::MessageBeep(MB_ICONWARNING);
+		SetStatus((L"No page for " + page.Name + L"(" + page.Section + L") in this database").c_str());
+	}
 	return 0;
 }
 
