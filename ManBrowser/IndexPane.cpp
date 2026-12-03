@@ -2,6 +2,7 @@
 #include "resource.h"
 #include "IndexPane.h"
 #include <DpiHelper.h>
+#include "SectionIcons.h"
 
 namespace {
 	// a section's first character, ordered as man orders them: 1..9, then the letters
@@ -142,6 +143,12 @@ void CIndexPane::Layout() {
 	m_Tree.SetWindowPos(nullptr, 0, height + gap, rc.Width(), std::max(0, rc.Height() - height - gap), SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
+void CIndexPane::SetImages(HIMAGELIST images) {
+	m_Tree.SetImageList(images, TVSIL_NORMAL);
+	m_Images.Destroy();
+	m_Images.Attach(images);
+}
+
 void CIndexPane::SetFont(HFONT hFont) {
 	m_Filter.SetFont(hFont);
 	m_Tree.SetFont(hFont);
@@ -203,10 +210,12 @@ void CIndexPane::BuildTree() {
 		TVINSERTSTRUCT tvis{};
 		tvis.hParent = TVI_ROOT;
 		tvis.hInsertAfter = TVI_LAST;
-		tvis.item.mask = TVIF_TEXT | TVIF_PARAM | TVIF_CHILDREN;
+		tvis.item.mask = TVIF_TEXT | TVIF_PARAM | TVIF_CHILDREN | TVIF_IMAGE | TVIF_SELECTEDIMAGE;
 		tvis.item.pszText = const_cast<PWSTR>((PCWSTR)text);
 		tvis.item.lParam = GroupData(i);
 		tvis.item.cChildren = 1;
+		int image = SectionIcons::Image(g.Chapter);
+		tvis.item.iImage = tvis.item.iSelectedImage = image < 0 ? SectionIcons::TreeNone : image;
 		g.Item = m_Tree.InsertItem(&tvis);
 	}
 	// a short list of matches is shown open
@@ -230,7 +239,8 @@ void CIndexPane::Populate(Group& g) {
 	TVINSERTSTRUCT tvis{};
 	tvis.hParent = g.Item;
 	tvis.hInsertAfter = TVI_LAST;
-	tvis.item.mask = TVIF_TEXT | TVIF_PARAM;
+	tvis.item.mask = TVIF_TEXT | TVIF_PARAM | TVIF_IMAGE | TVIF_SELECTEDIMAGE;
+	tvis.item.iImage = tvis.item.iSelectedImage = SectionIcons::TreeNone;   // (the icon is the group's)
 	std::wstring text;
 	for (int i : g.Shown) {
 		auto const& e = m_Entries[i];

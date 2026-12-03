@@ -28,6 +28,7 @@ public:
 	void GetState(std::wstring& filter, std::wstring& expanded) const;
 	void SetState(std::wstring const& filter, std::wstring const& expanded);
 	void SetFont(HFONT hFont);
+	void SetImages(HIMAGELIST images);     // the sections' icons (SectionIcons), for the groups; the pane owns them
 	bool PreTranslateMessage(MSG* pMsg);
 
 	BEGIN_MSG_MAP(CIndexPane)
@@ -71,6 +72,7 @@ private:
 	IIndexHost& m_Host;
 	CQuickFindEdit m_Filter;
 	CTreeViewCtrl m_Tree;
+	CImageListManaged m_Images;
 	std::vector<ManEntry> m_Entries;
 	std::vector<std::wstring> m_Lower;      // the entries' names in lower case, for filtering
 	std::vector<Group> m_Groups;

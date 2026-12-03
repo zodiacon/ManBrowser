@@ -10,6 +10,8 @@ on Linux.
   match shaded, and its own history (Alt+Left, Alt+Right). `man:` cross references open the page they name; Ctrl+click
   or the link's menu opens it in a new tab, as do Ctrl+click, middle click, Ctrl+Enter and the menu in the index. Ctrl+T, Ctrl+W
   and Ctrl+Tab open, close and switch tabs; the open tabs come back the next time.
+- Sections 1 to 8 have an icon (`ManBrowser/Res/number-N.ico`), shown by their nodes in the index and by the tabs of
+  their pages.
 - **Search** (Edit > Search All Pages, Ctrl+Shift+F): a dialog for words to find in the text of every page, as whole
   words or anywhere in words, in any case or as typed. The results open in a new tab, best first, each with the text
   around the matches; every word must be in a page, "a phrase" in quotes, and (whole words) word* for words that start
@@ -52,9 +54,9 @@ ManBrowser is running, its window opens the pages and comes to the front. `ManBr
 
 ## The database
 
-Every [release](https://github.com/zodiacon/ManBrowser/releases) has `mandb.zip`: the pages of a fresh Ubuntu with
-the packages in `tools/release-packages.txt` (the man-pages project, POSIX, the toolchain, debugging and system tools).
-Or build one from the pages of your own Linux (WSL works) with `tools/build_mandb.py` (see `tools/README.md`). Put
+Every [release](https://github.com/zodiacon/ManBrowser/releases) has `ManBrowser.zip`: `ManBrowser.exe` and
+`mandb.sqlite`, the pages of a fresh Ubuntu with the packages in `tools/release-packages.txt` (the man-pages project,
+POSIX, the toolchain, debugging and system tools); unzip both into one folder. Or build a database from the pages of your own Linux (WSL works) with `tools/build_mandb.py` (see `tools/README.md`). Put
 `mandb.sqlite` next to `ManBrowser.exe` or open it with File > Open Database (the path is remembered). Settings are
 kept under `HKCU\SOFTWARE\ScorpioSoftware\ManBrowser`.
 
@@ -64,9 +66,10 @@ kept under `HKCU\SOFTWARE\ScorpioSoftware\ManBrowser`.
 on Windows those are skipped). GitHub Actions (`.github/workflows`):
 
 - `ci.yml`, on every push and pull request: the tests on Ubuntu, and the app built, Debug and Release, on
-  `windows-2025` (Visual Studio 2026). A published release gets `ManBrowser-x64.zip`.
-- `database.yml`, on a published release (or by hand): `tools/build_release_db.sh` in an `ubuntu:26.04` container,
-  and `mandb.zip` attached to the release.
+  `windows-2025` (Visual Studio 2026).
+- On a published release (or a run by hand) it also builds the database (`tools/build_release_db.sh` in an
+  `ubuntu:26.04` container) and zips it with the Release `ManBrowser.exe` into `ManBrowser.zip`, attached to the
+  release (by hand: an artifact of the run).
 
 ## Source
 

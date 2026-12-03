@@ -1,7 +1,8 @@
 name: CI
 
-# Every push and pull request: the converter's tests, and the app built (Debug and Release, x64). A release also gets
-# ManBrowser.exe, zipped (the database is database.yml's).
+# Every push and pull request: the converter's tests, and the app built (Debug and Release, x64). A published release
+# (or a run by hand) also gets the database (tools/build_release_db.sh, in a fresh Ubuntu container) and
+# ManBrowser.zip: ManBrowser.exe and mandb.sqlite, attached to the release (by hand: an artifact of the run).
 on:
   push:
     branches: [master]
@@ -58,32 +59,54 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           Get-Item bin\x64\${{ matrix.configuration }}\ManBrowser.exe
 
-      - name: Package
-        if: matrix.configuration == 'Release'
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force pkg | Out-Null
-          Copy-Item bin\x64\Release\ManBrowser.exe, README.md pkg\
-          Compress-Archive -Path pkg\* -DestinationPath ManBrowser-x64.zip -Force
-
       - uses: actions/upload-artifact@v7
         if: matrix.configuration == 'Release'
         with:
-          name: ManBrowser-x64
-          path: ManBrowser-x64.zip
-          compression-level: 0
+          name: ManBrowser-exe
+          path: bin/x64/Release/ManBrowser.exe
+          if-no-files-found: error
 
-  attach:
-    needs: [converter-tests, build]
-    if: github.event_name == 'release'
+  database:
+    if: github.event_name == 'release' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    container: ubuntu:26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build the database
+        run: sh tools/build_release_db.sh out
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mandb
+          path: out/mandb.sqlite
+          if-no-files-found: error
+
+  package:
+    needs: [converter-tests, build, database]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: ManBrowser-x64
+          name: ManBrowser-exe
+          path: pkg
+      - uses: actions/download-artifact@v8
+        with:
+          name: mandb
+          path: pkg
+      - name: ManBrowser.zip
+        run: |
+          cd pkg
+          zip -9 ../ManBrowser.zip ManBrowser.exe mandb.sqlite
+          cd ..
+          unzip -l ManBrowser.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ManBrowser
+          path: ManBrowser.zip
+          compression-level: 0
       - name: Attach to the release
+        if: github.event_name == 'release'
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" ManBrowser-x64.zip --clobber --repo "${{ github.repository }}"
+        run: gh release upload "${{ github.event.release.tag_name }}" ManBrowser.zip --clobber --repo "${{ github.repository }}"

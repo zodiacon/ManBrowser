@@ -4,6 +4,7 @@
 #include "AboutDlg.h"
 #include "SearchDlg.h"
 #include "Clipboard.h"
+#include "SectionIcons.h"
 #include <WTLHelper.h>
 #include <DpiHelper.h>
 #include <ToolbarHelper.h>
@@ -107,6 +108,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	UpdateLayout();
 	m_Splitter.SetSplitterPos(DpiHelper::Scale(std::max(120, settings.IndexWidth()), m_Dpi));
 	UpdateFonts(m_Dpi);
+	UpdateImages(m_Dpi);
 
 	InitMenu(m_Dpi);
 	UIAddMenuBar(m_hWnd);
@@ -150,6 +152,7 @@ LRESULT CMainFrame::OnDpiChanged(UINT, WPARAM wParam, LPARAM lParam, BOOL&) {
 	auto rc = reinterpret_cast<RECT const*>(lParam);
 	SetWindowPos(nullptr, rc, SWP_NOZORDER | SWP_NOACTIVATE);
 	UpdateFonts(dpi);
+	UpdateImages(dpi);
 	InitMenu(dpi);
 	DrawMenuBar();
 	UpdateToolBar();
@@ -169,6 +172,14 @@ void CMainFrame::UpdateFonts(UINT dpi) {
 	for (int i = 0; i < m_Tabs.GetPageCount(); i++)
 		PaneAt(i)->SetFont(font);
 	m_Font.Attach(font.Detach());      // the old one goes now that nothing uses it
+}
+
+void CMainFrame::UpdateImages(UINT dpi) {
+	int size = DpiHelper::SmallIconSize(dpi);
+	m_Index.SetImages(SectionIcons::Create(size));
+	// (the tab view destroys its image list when it's destroyed, the one before is ours)
+	if (HIMAGELIST old = m_Tabs.SetImageList(SectionIcons::Create(size)))
+		::ImageList_Destroy(old);
 }
 
 // the icons of the menu items, in the size of the DPI (and on the menu's background: again when the mode changes)
@@ -430,9 +441,9 @@ void CMainFrame::ShowWelcome(CPagePane& pane) {
 	}
 	else {
 		text += L"No man page database is open.\n\n"
-			L"Download `mandb.zip` from the [releases](https://github.com/zodiacon/ManBrowser/releases) (the pages of "
-			L"Ubuntu), or build one from the pages of your own Linux (WSL works) with the script in the repository's "
-			L"`tools` folder:\n\n"
+			L"Download `ManBrowser.zip` from the [releases](https://github.com/zodiacon/ManBrowser/releases): it has "
+			L"`mandb.sqlite`, the pages of Ubuntu. Or build a database from the pages of your own Linux (WSL works) with "
+			L"the script in the repository's `tools` folder:\n\n"
 			L"```sh\npython3 build_mandb.py -o mandb.sqlite\n```\n\n"
 			L"Then put `mandb.sqlite` next to `ManBrowser.exe`, or open it with **File > Open Database** (**Ctrl+O**).\n";
 		pane.Status = L"No database";
@@ -440,8 +451,10 @@ void CMainFrame::ShowWelcome(CPagePane& pane) {
 	pane.ShowText(text.c_str());
 	pane.PageId = 0;
 	pane.Query.clear();
-	if (int i = TabIndexOf(pane); i >= 0)
+	if (int i = TabIndexOf(pane); i >= 0) {
 		m_Tabs.SetPageTitle(i, L"Start");
+		m_Tabs.SetPageImage(i, -1);
+	}
 	if (&pane == ActivePane())
 		UpdateActiveTab();
 }
@@ -594,8 +607,10 @@ void CMainFrame::ShowPage(CPagePane& pane, int pageId, bool addToHistory) {
 		pane.Status += L" — " + page->Summary;
 	if (!page->Package.empty())
 		pane.Status += L"    [package: " + page->Package + L"]";
-	if (int i = TabIndexOf(pane); i >= 0)
+	if (int i = TabIndexOf(pane); i >= 0) {
 		m_Tabs.SetPageTitle(i, title.c_str());
+		m_Tabs.SetPageImage(i, SectionIcons::Image(page->Section));
+	}
 	if (&pane == ActivePane())
 		UpdateActiveTab();
 }
@@ -725,8 +740,10 @@ void CMainFrame::ShowSearch(CPagePane& pane, std::wstring const& query, int flag
 	pane.SearchFlags = flags;
 	if (addToHistory)
 		AddToHistory(pane);
-	if (int i = TabIndexOf(pane); i >= 0)
+	if (int i = TabIndexOf(pane); i >= 0) {
 		m_Tabs.SetPageTitle(i, (L"Search: " + query).c_str());
+		m_Tabs.SetPageImage(i, -1);
+	}
 	if (&pane == ActivePane())
 		UpdateActiveTab();
 }

@@ -22,6 +22,14 @@ IDI_FINDNEXT            ICON            "Res\\Find-next.ico"
 IDI_FINDPREV            ICON            "Res\\Find-prev.ico"
 IDI_BACK                ICON            "Res\\Back.ico"
 IDI_FORWARD             ICON            "Res\\Forward.ico"
+IDI_NUMBER1             ICON            "Res\\number-1.ico"
+IDI_NUMBER2             ICON            "Res\\number-2.ico"
+IDI_NUMBER3             ICON            "Res\\number-3.ico"
+IDI_NUMBER4             ICON            "Res\\number-4.ico"
+IDI_NUMBER5             ICON            "Res\\number-5.ico"
+IDI_NUMBER6             ICON            "Res\\number-6.ico"
+IDI_NUMBER7             ICON            "Res\\number-7.ico"
+IDI_NUMBER8             ICON            "Res\\number-8.ico"
 
 /////////////////////////////////////////////////////////////////////////////
 // Menu

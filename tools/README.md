@@ -14,7 +14,7 @@ python3 build_mandb.py -o t.sqlite --only 'fork.2' --dump-md out   # inspect a f
 From Windows: `wsl python3 build_mandb.py -o mandb.sqlite` in this folder.
 
 The releases' database is built by `build_release_db.sh` in a fresh Ubuntu container, with the packages in
-`release-packages.txt` (GitHub's `database.yml` runs it for each release):
+`release-packages.txt` (GitHub's `ci.yml` runs it for each release, and zips the database with `ManBrowser.exe`):
 
 ```bash
 docker run --rm -v "$PWD:/src" -w /src ubuntu:26.04 sh tools/build_release_db.sh out   # from the repository's root

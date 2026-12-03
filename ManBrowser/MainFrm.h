@@ -168,6 +168,7 @@ private:
 
 	void SetStatus(PCWSTR text);
 	void UpdateFonts(UINT dpi);
+	void UpdateImages(UINT dpi);    // the sections' icons of the index and of the tabs, in the size of the DPI
 	static void ApplyTextFont(CMarkdownViewCtrl& view);	// the fonts chosen in Options > Font and Code Font
 	void InitMenu(UINT dpi);
 	void CreateToolBar();

@@ -3,9 +3,9 @@
 #
 #     docker run --rm -v "$PWD:/src" -w /src ubuntu:26.04 sh tools/build_release_db.sh out
 #
-# writes out/mandb.sqlite and out/mandb.zip. As root, in a throwaway system: it changes dpkg's settings and installs
-# packages (tools/release-packages.txt), so it won't run outside a container. The GitHub workflow
-# .github/workflows/database.yml runs it for each release.
+# writes out/mandb.sqlite. As root, in a throwaway system: it changes dpkg's settings and installs packages
+# (tools/release-packages.txt), so it won't run outside a container. The GitHub workflow .github/workflows/ci.yml runs
+# it for each release, and zips its database with ManBrowser.exe (ManBrowser.zip).
 #
 # NO_INSTALL=1 skips the packages: the pages the system has, as they are (to try the rest anywhere).
 
@@ -51,13 +51,11 @@ fi
 mkdir -p "$out"
 python3 "$here/build_mandb.py" -o "$out/mandb.sqlite"
 python3 - "$out" <<'EOF'
-import os, sqlite3, sys, zipfile
+import os, sqlite3, sys
 out = sys.argv[1]
 db = sqlite3.connect(os.path.join(out, 'mandb.sqlite'))
 meta = dict(db.execute('SELECT key, value FROM meta'))
 db.close()
-with zipfile.ZipFile(os.path.join(out, 'mandb.zip'), 'w', zipfile.ZIP_DEFLATED, compresslevel=9) as z:
-    z.write(os.path.join(out, 'mandb.sqlite'), 'mandb.sqlite')
 print('%s pages, %s aliases, from %s' % (meta['pages'], meta['aliases'], meta.get('os', '?')))
 EOF
 ls -l "$out"

@@ -115,6 +115,7 @@
     <ClInclude Include="AboutDlg.h" />
     <ClInclude Include="SearchDlg.h" />
     <ClInclude Include="Clipboard.h" />
+    <ClInclude Include="SectionIcons.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ManBrowser.rc" />
@@ -129,6 +130,14 @@
     <Image Include="Res\Find-prev.ico" />
     <Image Include="Res\Back.ico" />
     <Image Include="Res\Forward.ico" />
+    <Image Include="Res\number-1.ico" />
+    <Image Include="Res\number-2.ico" />
+    <Image Include="Res\number-3.ico" />
+    <Image Include="Res\number-4.ico" />
+    <Image Include="Res\number-5.ico" />
+    <Image Include="Res\number-6.ico" />
+    <Image Include="Res\number-7.ico" />
+    <Image Include="Res\number-8.ico" />
   </ItemGroup>
   <ItemGroup>
     <Manifest Include="ManBrowser.manifest" />

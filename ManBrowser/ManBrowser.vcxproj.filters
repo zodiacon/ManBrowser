@@ -49,6 +49,30 @@
     <Image Include="Res\Forward.ico">
       <Filter>Icons</Filter>
     </Image>
+    <Image Include="Res\number-1.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\number-2.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\number-3.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\number-4.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\number-5.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\number-6.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\number-7.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\number-8.ico">
+      <Filter>Icons</Filter>
+    </Image>
     <Image Include="Res\select-all.ico">
       <Filter>Icons</Filter>
     </Image>
