@@ -3,6 +3,7 @@
 
 #define IDR_MAINFRAME               128
 #define IDD_ABOUTBOX                129
+#define IDD_SEARCH                  130
 
 #define IDI_OPEN                    201
 #define IDI_COPY                    202
@@ -10,6 +11,8 @@
 #define IDI_FIND                    204
 #define IDI_FINDNEXT                205
 #define IDI_FINDPREV                206
+#define IDI_BACK                    207
+#define IDI_FORWARD                 208
 
 #define IDC_FILTER                  1001
 #define IDC_TREE                    1002
@@ -25,6 +28,10 @@
 #define IDC_DB_PAGES                1012
 #define IDC_DB_BUILT                1013
 #define IDC_DB_SOURCE               1014
+#define IDC_SECTIONS                1015
+#define IDC_SEARCH                  1016
+#define IDC_WHOLEWORDS              1017
+#define IDC_IGNORECASE              1018
 
 #define ID_FILE_OPENDATABASE        32771
 #define ID_EDIT_FINDNEXT            32772
@@ -44,12 +51,14 @@
 #define ID_INDEX_OPEN               32786
 #define ID_INDEX_OPENNEWTAB         32787
 #define ID_OPTIONS_FONT             32788
+#define ID_EDIT_SEARCH              32789
+#define ID_GO_SECTION               32790
 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE    207
-#define _APS_NEXT_COMMAND_VALUE     32789
-#define _APS_NEXT_CONTROL_VALUE     1015
+#define _APS_NEXT_RESOURCE_VALUE    209
+#define _APS_NEXT_COMMAND_VALUE     32791
+#define _APS_NEXT_CONTROL_VALUE     1019
 #define _APS_NEXT_SYMED_VALUE       101
 #endif
 #endif

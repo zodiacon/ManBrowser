@@ -21,6 +21,27 @@ struct ManPage {
 	std::wstring Markdown;
 };
 
+struct SearchHit {
+	int PageId;
+	std::wstring Name;
+	std::wstring Section;
+	std::wstring Summary;
+	std::wstring Snippet;   // the page's text around the matches; a match is between SnippetMatchStart and SnippetMatchEnd
+};
+
+// how the words of a search match
+enum SearchFlags : int {
+	SearchWholeWords = 1,       // else anywhere in a word ("sig" finds "sigaction")
+	SearchIgnoreCase = 2,
+	SearchDefault = SearchWholeWords | SearchIgnoreCase,
+};
+
+struct SearchResults {
+	std::vector<SearchHit> Hits;    // the best first
+	int Total{ 0 };                 // all the pages that match (Hits may hold fewer)
+	std::wstring Error;             // the search couldn't run
+};
+
 class ManDatabase {
 public:
 	ManDatabase() = default;
@@ -43,6 +64,15 @@ public:
 	// any case and a section that starts with the one given ("3" finds "3p"); an empty section finds the lowest
 	int Resolve(std::wstring_view name, std::wstring_view section) const;
 	std::wstring Meta(PCSTR key) const;
+
+	// search of the pages (names, summaries and text): the words of the query must all be in a page; "a phrase" in quotes,
+	// and (whole words) word* for the words that start with it. A page named as the first word comes first.
+	// Whole words, ignoring case: the full-text index (FTS5), best first. Whole words in their case: the index, then
+	// the pages that have them in that case. Not whole words: every page's text, those with a word in their name first.
+	SearchResults Search(std::wstring_view query, int flags, int limit) const;
+	static constexpr WCHAR SnippetMatchStart = L'\x01', SnippetMatchEnd = L'\x02';
+	// the query's terms: words and "phrases" (quotes removed, * kept)
+	static std::vector<std::wstring> QueryTerms(std::wstring_view query);
 
 private:
 	sqlite3* m_Db{ nullptr };

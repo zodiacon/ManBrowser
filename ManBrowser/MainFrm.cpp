@@ -2,13 +2,18 @@
 #include "MainFrm.h"
 #include "AppSettings.h"
 #include "AboutDlg.h"
+#include "SearchDlg.h"
 #include <WTLHelper.h>
 #include <DpiHelper.h>
 #include <ToolbarHelper.h>
+#include <format>
 
 namespace {
 	// the toolbar's buttons and images; its icons are 24 x 24 at 96 DPI
 	ToolBarButtonInfo const ToolBarButtons[] = {
+		{ ID_GO_BACK, IDI_BACK },
+		{ ID_GO_FORWARD, IDI_FORWARD },
+		{ 0 },
 		{ ID_FILE_OPENDATABASE, IDI_OPEN },
 		{ 0 },
 		{ ID_EDIT_COPY, IDI_COPY },
@@ -22,6 +27,8 @@ namespace {
 
 	// the menu items with icons (the toolbar's)
 	MenuItemData const MenuIcons[] = {
+		{ ID_GO_BACK, IDI_BACK },
+		{ ID_GO_FORWARD, IDI_FORWARD },
 		{ ID_FILE_OPENDATABASE, IDI_OPEN },
 		{ ID_EDIT_COPY, IDI_COPY },
 		{ ID_EDIT_SELECT_ALL, IDI_SELECTALL },
@@ -42,6 +49,7 @@ BOOL CMainFrame::OnIdle() {
 	auto pane = ActivePane();
 	UIEnable(ID_GO_BACK, pane && pane->HistoryPos > 0);
 	UIEnable(ID_GO_FORWARD, pane && pane->HistoryPos + 1 < (int)pane->History.size());
+	UIUpdateToolBar();
 	return FALSE;
 }
 
@@ -66,6 +74,7 @@ LRESULT CMainFrame::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 
 	InitMenu(m_Dpi);
 	UIAddMenuBar(m_hWnd);
+	UIAddToolBar(m_ToolBar);    // (Back and Forward, as the active tab's history allows)
 	UISetCheck(ID_VIEW_TOOLBAR, settings.ViewToolBar());
 	UISetCheck(ID_VIEW_STATUS_BAR, settings.ViewStatusBar());
 	UISetCheck(ID_OPTIONS_DARKMODE, settings.DarkMode());
@@ -139,16 +148,22 @@ void CMainFrame::CreateToolBar() {
 		CReBarCtrl(m_hWndToolBar).ShowBand(0, FALSE);
 }
 
-// the DPI changed: the images in their new size, and the band as high as the buttons now are
-void CMainFrame::UpdateToolBar() {
-	ToolbarHelper::UpdateToolBarImages(m_ToolBar, ToolBarButtons, _countof(ToolBarButtons), ToolBarIconSize);
+// the toolbar's band as wide and as high as its buttons
+void CMainFrame::UpdateToolBarBand() {
 	CRect rc;
 	m_ToolBar.GetItemRect(m_ToolBar.GetButtonCount() - 1, &rc);
 	REBARBANDINFO band{ sizeof(band), RBBIM_CHILDSIZE };
 	band.cxMinChild = rc.right;
 	band.cyMinChild = rc.Height();
-	CReBarCtrl(m_hWndToolBar).SetBandInfo(0, &band);
+	CReBarCtrl rebar(m_hWndToolBar);
+	rebar.SetBandInfo(rebar.IdToIndex(ATL_IDW_BAND_FIRST), &band);
 	UpdateLayout();
+}
+
+// the DPI changed: the images in their new size, and the band as high as the buttons now are
+void CMainFrame::UpdateToolBar() {
+	ToolbarHelper::UpdateToolBarImages(m_ToolBar, ToolBarButtons, _countof(ToolBarButtons), ToolBarIconSize);
+	UpdateToolBarBand();
 }
 
 //
@@ -180,32 +195,42 @@ LRESULT CMainFrame::OnRestoreTabs(UINT, WPARAM, LPARAM, BOOL&) {
 	auto pane = ActivePane();
 	if (!m_Db.IsOpen() || !pane)
 		return 0;
-	// a line each: name<tab>section
+	// a line each: name<tab>section, or ?flags<tab>query (a search)
 	auto& settings = AppSettings::Get();
 	auto text = settings.OpenTabs();
 	int savedActive = settings.ActiveTab(), active = 0, index = 0;
-	std::vector<int> pages;
+	std::vector<CPagePane::Entry> entries;
 	for (size_t start = 0; start < text.size(); index++) {
 		auto end = text.find(L'\n', start);
 		if (end == std::wstring::npos)
 			end = text.size();
 		std::wstring_view line(text.data() + start, end - start);
 		start = end + 1;
-		auto tab = line.find(L'\t');
-		if (tab == std::wstring_view::npos)
-			continue;
-		if (int id = m_Db.Resolve(line.substr(0, tab), line.substr(tab + 1))) {
-			if (index == savedActive)
-				active = (int)pages.size();
-			pages.push_back(id);
+		CPagePane::Entry entry;
+		if (line.starts_with(L'?')) {
+			entry.SearchFlags = SearchDefault;
+			auto tab = line.find(L'\t');
+			if (tab == 2 && line[1] >= L'0' && line[1] <= L'3') {
+				entry.SearchFlags = line[1] - L'0';
+				entry.Query = line.substr(3);
+			}
+			else
+				entry.Query = line.substr(1);
 		}
+		else if (auto tab = line.find(L'\t'); tab != std::wstring_view::npos)
+			entry.PageId = m_Db.Resolve(line.substr(0, tab), line.substr(tab + 1));
+		if (entry.PageId == 0 && entry.Query.empty())
+			continue;
+		if (index == savedActive)
+			active = (int)entries.size();
+		entries.push_back(std::move(entry));
 	}
-	if (pages.empty())
+	if (entries.empty())
 		return 0;
 	// the first in the tab there is (the start page), the others in tabs of their own
-	ShowPage(*pane, pages[0], true);
-	for (size_t i = 1; i < pages.size(); i++)
-		OpenPage(pages[i], true);
+	ShowEntry(*pane, entries[0], true);
+	for (size_t i = 1; i < entries.size(); i++)
+		ShowEntry(*NewTab(), entries[i], true);
 	m_Tabs.SetActivePage(active);
 	return 0;
 }
@@ -214,13 +239,16 @@ void CMainFrame::SaveTabs() {
 	std::wstring text;
 	int saved = 0, active = 0;
 	for (int i = 0; i < m_Tabs.GetPageCount(); i++) {
-		int id = PaneAt(i)->PageId;
-		auto page = id ? m_Db.GetPage(id) : std::nullopt;
-		if (!page)
+		auto pane = PaneAt(i);
+		auto page = pane->PageId ? m_Db.GetPage(pane->PageId) : std::nullopt;
+		if (page)
+			text += page->Name + L'\t' + page->Section + L'\n';
+		else if (!pane->Query.empty())
+			text += L'?' + std::to_wstring(pane->SearchFlags) + L'\t' + pane->Query + L'\n';
+		else
 			continue;       // a start page
 		if (i == m_Tabs.GetActivePage())
 			active = saved;
-		text += page->Name + L'\t' + page->Section + L'\n';
 		saved++;
 	}
 	auto& settings = AppSettings::Get();
@@ -253,6 +281,8 @@ void CMainFrame::ShowWelcome(CPagePane& pane) {
 		text += L"Pick a page in the index, or type part of a name in the filter (**Ctrl+L**) and press **Enter**.\n\n";
 		text += L"| Keys | |\n|---|---|\n"
 			L"| Ctrl+L | Filter the index |\n"
+			L"| Ctrl+Shift+F | Search all pages (in a new tab) |\n"
+			L"| Ctrl+G | Go to a section of the page |\n"
 			L"| Ctrl+click, middle click, Ctrl+Enter | Open the index's page in a new tab |\n"
 			L"| Ctrl+click | Open a link in a new tab |\n"
 			L"| Ctrl+T, Ctrl+W | New tab, close the tab |\n"
@@ -271,6 +301,7 @@ void CMainFrame::ShowWelcome(CPagePane& pane) {
 	}
 	pane.ShowText(text.c_str());
 	pane.PageId = 0;
+	pane.Query.clear();
 	if (int i = TabIndexOf(pane); i >= 0)
 		m_Tabs.SetPageTitle(i, L"Start");
 	if (&pane == ActivePane())
@@ -392,6 +423,8 @@ void CMainFrame::UpdateActiveTab() {
 		SetWindowText((std::wstring(m_Tabs.GetPageTitle(m_Tabs.GetActivePage())) + L" - ManBrowser").c_str());
 		m_Index.SelectPage(pane->PageId);
 	}
+	else if (!pane->Query.empty())
+		SetWindowText((L"Search: " + pane->Query + L" - ManBrowser").c_str());
 	else
 		SetWindowText(L"ManBrowser");
 	SetStatus(pane->Status.c_str());
@@ -407,11 +440,9 @@ void CMainFrame::ShowPage(CPagePane& pane, int pageId, bool addToHistory) {
 		return;
 	pane.ShowPage(*page);
 	pane.PageId = pageId;
-	if (addToHistory && (pane.HistoryPos < 0 || pane.History[pane.HistoryPos] != pageId)) {
-		pane.History.resize(pane.HistoryPos + 1);
-		pane.History.push_back(pageId);
-		pane.HistoryPos = (int)pane.History.size() - 1;
-	}
+	pane.Query.clear();
+	if (addToHistory)
+		AddToHistory(pane);
 
 	auto title = page->Name + L"(" + page->Section + L")";
 	pane.Status = title;
@@ -425,12 +456,158 @@ void CMainFrame::ShowPage(CPagePane& pane, int pageId, bool addToHistory) {
 		UpdateActiveTab();
 }
 
+void CMainFrame::AddToHistory(CPagePane& pane) {
+	CPagePane::Entry entry{ pane.PageId, pane.Query, pane.Query.empty() ? 0 : pane.SearchFlags };
+	if (pane.HistoryPos >= 0 && pane.History[pane.HistoryPos] == entry)
+		return;
+	pane.History.resize(pane.HistoryPos + 1);
+	pane.History.push_back(std::move(entry));
+	pane.HistoryPos = (int)pane.History.size() - 1;
+}
+
+void CMainFrame::ShowEntry(CPagePane& pane, CPagePane::Entry const& entry, bool addToHistory) {
+	if (!entry.Query.empty())
+		ShowSearch(pane, entry.Query, entry.SearchFlags, addToHistory);
+	else if (entry.PageId)
+		ShowPage(pane, entry.PageId, addToHistory);
+}
+
 // in the active tab, or in a new one
-void CMainFrame::OpenPage(int pageId, bool newTab) {
+CPagePane* CMainFrame::OpenPage(int pageId, bool newTab) {
 	auto pane = newTab ? nullptr : ActivePane();
 	if (!pane)
 		pane = NewTab();
 	ShowPage(*pane, pageId, true);
+	return pane;
+}
+
+//
+// searching all the pages
+//
+
+// text as itself in Markdown (no emphasis, links, HTML...)
+std::wstring CMainFrame::EscapeMarkdown(std::wstring_view text) {
+	std::wstring result;
+	result.reserve(text.size() + 8);
+	for (auto c : text) {
+		if (wcschr(L"\\`*_[]<>#|~!&", c))
+			result += L'\\';
+		result += c;
+	}
+	return result;
+}
+
+// A snippet (of a page's Markdown, around the matches) as text: the page's own marks go (emphasis, code, the targets of
+// links), the matches are bold, and nothing at its start makes it a list, a heading or a rule.
+std::wstring CMainFrame::SnippetToMarkdown(std::wstring_view snippet) {
+	std::wstring out;
+	for (size_t i = 0; i < snippet.size(); i++) {
+		auto c = snippet[i];
+		if (c == L']' && i + 1 < snippet.size() && snippet[i + 1] == L'(') {
+			// a link's target, (man:fork(2)): to its closing parenthesis
+			int depth = 0;
+			for (i++; i < snippet.size(); i++) {
+				if (snippet[i] == L'(')
+					depth++;
+				else if (snippet[i] == L')' && --depth == 0)
+					break;
+			}
+			continue;
+		}
+		if (c == ManDatabase::SnippetMatchStart || c == ManDatabase::SnippetMatchEnd) {
+			out += L"**";
+			continue;
+		}
+		if (wcschr(L"*`#>|[]\\", c))
+			continue;
+		if (iswspace(c)) {
+			if (!out.empty() && out.back() != L' ')
+				out += L' ';
+			continue;
+		}
+		if (wcschr(L"_<~&!", c))
+			out += L'\\';
+		out += c;
+	}
+	if (!out.empty() && wcschr(L"-+=", out[0]))
+		out.insert(0, 1, L'\\');
+	size_t digits = 0;
+	while (digits < out.size() && iswdigit(out[digits]))
+		digits++;
+	if (digits > 0 && digits < out.size() && (out[digits] == L'.' || out[digits] == L')'))
+		out.insert(digits, 1, L'\\');
+	return out;
+}
+
+// the pages that match, as a page of links: the best first, each with its summary and the text around the matches
+void CMainFrame::ShowSearch(CPagePane& pane, std::wstring const& query, int flags, bool addToHistory) {
+	int const MaxHits = 200;
+	auto results = m_Db.Search(query, flags, MaxHits);
+	auto q = EscapeMarkdown(query);
+	std::wstring how = (flags & SearchWholeWords) ? L"whole words" : L"anywhere in words";
+	how += (flags & SearchIgnoreCase) ? L", any case" : L", this case";
+	std::wstring md = L"# Search results\n\n";
+	if (!results.Error.empty()) {
+		md += L"The search failed: " + EscapeMarkdown(results.Error) + L"\n";
+		pane.Status = results.Error;
+	}
+	else if (results.Total == 0) {
+		md += L"No pages match **" + q + L"** (" + how + L").\n\n"
+			L"Every word must be in a page. Put a phrase in quotes (`\"file descriptor\"`); with whole words, end a word "
+			L"with `*` for the words that start with it (`sock*`).\n";
+		pane.Status = L"No pages match " + query;
+	}
+	else {
+		auto count = std::format(L"{} {}", results.Total, results.Total == 1 ? L"page matches" : L"pages match");
+		md += L"**" + count + L"** **" + q + L"** (" + how;
+		if ((int)results.Hits.size() < results.Total)
+			md += std::format(L"; the first {} are listed", results.Hits.size());
+		md += L").\n\n";
+		for (auto const& hit : results.Hits) {
+			auto title = hit.Name + L"(" + hit.Section + L")";
+			md += L"**[" + EscapeMarkdown(title) + L"](man:" + title + L")**";
+			if (!hit.Summary.empty())
+				md += L" — " + EscapeMarkdown(hit.Summary);
+			auto snippet = SnippetToMarkdown(hit.Snippet);
+			if (!snippet.empty())
+				md += L"\\\n" + snippet;
+			md += L"\n\n";
+		}
+		pane.Status = count + L" " + query;
+	}
+	pane.ShowText(md.c_str());
+	pane.PageId = 0;
+	pane.Query = query;
+	pane.SearchFlags = flags;
+	if (addToHistory)
+		AddToHistory(pane);
+	if (int i = TabIndexOf(pane); i >= 0)
+		m_Tabs.SetPageTitle(i, (L"Search: " + query).c_str());
+	if (&pane == ActivePane())
+		UpdateActiveTab();
+}
+
+// the results in a new tab; the dialog starts with the last search
+LRESULT CMainFrame::OnEditSearch(WORD, WORD, HWND, BOOL&) {
+	if (!m_Db.IsOpen())
+		return 0;
+	auto& settings = AppSettings::Get();
+	CSearchDlg dlg(settings.SearchText(), settings.SearchFlags());
+	if (dlg.DoModal(m_hWnd) != IDOK)
+		return 0;
+	settings.SearchText(dlg.Query());
+	settings.SearchFlags(dlg.Flags());
+	CWaitCursor wait;   // (anywhere in words: all the pages' text, most of a second)
+	auto pane = NewTab();
+	ShowSearch(*pane, dlg.Query(), dlg.Flags(), true);
+	pane->View().SetFocus();
+	return 0;
+}
+
+LRESULT CMainFrame::OnGoSection(WORD, WORD, HWND, BOOL&) {
+	if (auto pane = ActivePane())
+		pane->FocusSections();
+	return 0;
 }
 
 void CMainFrame::OnIndexSelect(ManEntry const& entry) {
@@ -455,10 +632,25 @@ bool CMainFrame::OnLinkClick(CPagePane& pane, PCWSTR url, bool newTab) {
 			section = ref.substr(open + 1, ref.size() - open - 2);
 		}
 		if (int id = m_Db.Resolve(name, section)) {
+			// from the results of a search (the query, before the tab shows another page)
+			auto terms = ManDatabase::QueryTerms(pane.Query);
+			int searchFlags = pane.SearchFlags;
+			CPagePane* target = &pane;
 			if (newTab)
-				OpenPage(id, true);
+				target = OpenPage(id, true);
 			else
 				ShowPage(pane, id, true);
+			// the first of the query's words the page has in its text, found
+			for (auto term : terms) {
+				bool prefix = term.size() > 1 && term.back() == L'*';
+				if (prefix)
+					term.pop_back();
+				int findFlags = ((searchFlags & SearchWholeWords) && !prefix ? MDVFF_WHOLEWORD : 0) |
+					((searchFlags & SearchIgnoreCase) ? 0 : MDVFF_MATCHCASE);
+				target->SetFindText(term.c_str(), findFlags);
+				if (target->MatchCount() > 0)
+					break;
+			}
 		}
 		else {
 			::MessageBeep(MB_ICONWARNING);
@@ -481,7 +673,7 @@ void CMainFrame::OnHotLink(PCWSTR url) {
 LRESULT CMainFrame::OnGoBack(WORD, WORD, HWND, BOOL&) {
 	if (auto pane = ActivePane(); pane && pane->HistoryPos > 0) {
 		pane->HistoryPos--;
-		ShowPage(*pane, pane->History[pane->HistoryPos], false);
+		ShowEntry(*pane, pane->History[pane->HistoryPos], false);
 	}
 	return 0;
 }
@@ -489,7 +681,7 @@ LRESULT CMainFrame::OnGoBack(WORD, WORD, HWND, BOOL&) {
 LRESULT CMainFrame::OnGoForward(WORD, WORD, HWND, BOOL&) {
 	if (auto pane = ActivePane(); pane && pane->HistoryPos + 1 < (int)pane->History.size()) {
 		pane->HistoryPos++;
-		ShowPage(*pane, pane->History[pane->HistoryPos], false);
+		ShowEntry(*pane, pane->History[pane->HistoryPos], false);
 	}
 	return 0;
 }
@@ -553,7 +745,8 @@ LRESULT CMainFrame::OnViewToolBar(WORD, WORD, HWND, BOOL&) {
 	auto& settings = AppSettings::Get();
 	bool show = !settings.ViewToolBar();
 	settings.ViewToolBar(show);
-	CReBarCtrl(m_hWndToolBar).ShowBand(0, show);
+	CReBarCtrl rebar(m_hWndToolBar);
+	rebar.ShowBand(rebar.IdToIndex(ATL_IDW_BAND_FIRST), show);
 	UISetCheck(ID_VIEW_TOOLBAR, show);
 	UpdateLayout();
 	return 0;

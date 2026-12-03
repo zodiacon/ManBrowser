@@ -102,6 +102,7 @@
     <ClCompile Include="PagePane.cpp" />
     <ClCompile Include="ManDatabase.cpp" />
     <ClCompile Include="AboutDlg.cpp" />
+    <ClCompile Include="SearchDlg.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="pch.h" />
@@ -112,6 +113,7 @@
     <ClInclude Include="PagePane.h" />
     <ClInclude Include="ManDatabase.h" />
     <ClInclude Include="AboutDlg.h" />
+    <ClInclude Include="SearchDlg.h" />
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="ManBrowser.rc" />
@@ -124,6 +126,8 @@
     <Image Include="Res\Find.ico" />
     <Image Include="Res\Find-next.ico" />
     <Image Include="Res\Find-prev.ico" />
+    <Image Include="Res\Back.ico" />
+    <Image Include="Res\Forward.ico" />
   </ItemGroup>
   <ItemGroup>
     <Manifest Include="ManBrowser.manifest" />

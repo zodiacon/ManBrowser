@@ -25,8 +25,8 @@ public:
 	BOOL OnIdle() override;
 
 	BEGIN_UPDATE_UI_MAP(CMainFrame)
-		UPDATE_ELEMENT(ID_GO_BACK, UPDUI_MENUPOPUP)
-		UPDATE_ELEMENT(ID_GO_FORWARD, UPDUI_MENUPOPUP)
+		UPDATE_ELEMENT(ID_GO_BACK, UPDUI_MENUPOPUP | UPDUI_TOOLBAR)
+		UPDATE_ELEMENT(ID_GO_FORWARD, UPDUI_MENUPOPUP | UPDUI_TOOLBAR)
 		UPDATE_ELEMENT(ID_VIEW_TOOLBAR, UPDUI_MENUPOPUP)
 		UPDATE_ELEMENT(ID_VIEW_STATUS_BAR, UPDUI_MENUPOPUP)
 		UPDATE_ELEMENT(ID_OPTIONS_DARKMODE, UPDUI_MENUPOPUP)
@@ -49,6 +49,8 @@ public:
 		COMMAND_ID_HANDLER(ID_EDIT_FIND, OnEditFind)
 		COMMAND_ID_HANDLER(ID_EDIT_FINDNEXT, OnEditFindNext)
 		COMMAND_ID_HANDLER(ID_EDIT_FINDPREV, OnEditFindNext)
+		COMMAND_ID_HANDLER(ID_EDIT_SEARCH, OnEditSearch)
+		COMMAND_ID_HANDLER(ID_GO_SECTION, OnGoSection)
 		COMMAND_ID_HANDLER(ID_VIEW_ZOOMIN, OnZoom)
 		COMMAND_ID_HANDLER(ID_VIEW_ZOOMOUT, OnZoom)
 		COMMAND_ID_HANDLER(ID_VIEW_ZOOMRESET, OnZoom)
@@ -89,6 +91,8 @@ private:
 	LRESULT OnEditSelectAll(WORD, WORD, HWND, BOOL&);
 	LRESULT OnEditFind(WORD, WORD, HWND, BOOL&);
 	LRESULT OnEditFindNext(WORD, WORD id, HWND, BOOL&);
+	LRESULT OnEditSearch(WORD, WORD, HWND, BOOL&);
+	LRESULT OnGoSection(WORD, WORD, HWND, BOOL&);
 	LRESULT OnZoom(WORD, WORD id, HWND, BOOL&);
 	LRESULT OnViewToolBar(WORD, WORD, HWND, BOOL&);
 	LRESULT OnViewStatusBar(WORD, WORD, HWND, BOOL&);
@@ -110,7 +114,12 @@ private:
 	int TabIndexOf(CPagePane const& pane) const;
 	void CloseTab(int index);
 	void ShowPage(CPagePane& pane, int pageId, bool addToHistory);
-	void OpenPage(int pageId, bool newTab);
+	CPagePane* OpenPage(int pageId, bool newTab);
+	void ShowSearch(CPagePane& pane, std::wstring const& query, int flags, bool addToHistory);
+	void ShowEntry(CPagePane& pane, CPagePane::Entry const& entry, bool addToHistory);
+	void AddToHistory(CPagePane& pane);
+	static std::wstring EscapeMarkdown(std::wstring_view text);
+	static std::wstring SnippetToMarkdown(std::wstring_view snippet);
 	void ShowWelcome(CPagePane& pane);
 	void UpdateActiveTab();     // the window's title, the status bar and the index follow the active tab
 
@@ -120,6 +129,7 @@ private:
 	void InitMenu(UINT dpi);
 	void CreateToolBar();
 	void UpdateToolBar();
+	void UpdateToolBarBand();
 	bool FocusIsEdit() const;
 	static std::wstring ExeFolder();
 

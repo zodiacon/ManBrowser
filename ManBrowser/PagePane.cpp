@@ -6,6 +6,7 @@
 LRESULT CPagePane::OnCreate(UINT, WPARAM, LPARAM, BOOL&) {
 	m_Find.Create(m_hWnd, rcDefault, nullptr, WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_BORDER | ES_AUTOHSCROLL, 0, IDC_FIND);
 	m_Find.SetWatermark(L"Find in page (Ctrl+F)");
+	m_Sections.Create(m_hWnd, rcDefault, nullptr, WS_CHILD | WS_VISIBLE | WS_TABSTOP | WS_VSCROLL | CBS_DROPDOWNLIST, 0, IDC_SECTIONS);
 	m_View.Create(m_hWnd, rcDefault, nullptr, WS_CHILD | WS_VISIBLE | WS_TABSTOP | MDVS_CENTERED, 0, IDC_VIEW);
 	// a man page is source, not a readme: raw HTML (rare, and usually an example) stays text
 	m_View.SetParseFlags(MDVF_NOHTML | MDVF_NOEMOJI);
@@ -56,8 +57,11 @@ void CPagePane::Layout() {
 	int height = tm.tmHeight + DpiHelper::Scale(8, dpi);
 	int gap = DpiHelper::Scale(4, dpi);
 	int findWidth = std::min(rc.Width() / 2, DpiHelper::Scale(320, dpi));
-	int matchesWidth = DpiHelper::Scale(140, dpi);
+	int matchesWidth = DpiHelper::Scale(260, dpi);	// "123 matches, whole words, this case"
 	m_Find.SetWindowPos(nullptr, 0, 0, findWidth, height, SWP_NOZORDER | SWP_NOACTIVATE);
+	// the sections at the right end (the height is the dropped list's; the box itself is as high as its font makes it)
+	int sectionsWidth = std::min(DpiHelper::Scale(280, dpi), rc.Width() / 3);
+	m_Sections.SetWindowPos(nullptr, rc.right - sectionsWidth, 0, sectionsWidth, DpiHelper::Scale(420, dpi), SWP_NOZORDER | SWP_NOACTIVATE);
 	m_MatchesRect.SetRect(findWidth + DpiHelper::Scale(8, dpi), 0, findWidth + DpiHelper::Scale(8, dpi) + matchesWidth, height);
 	InvalidateRect(&m_MatchesRect);
 	m_View.SetWindowPos(nullptr, 0, height + gap, rc.Width(), std::max(0, rc.Height() - height - gap), SWP_NOZORDER | SWP_NOACTIVATE);
@@ -65,6 +69,7 @@ void CPagePane::Layout() {
 
 void CPagePane::SetFont(HFONT hFont) {
 	m_Find.SetFont(hFont);
+	m_Sections.SetFont(hFont);
 	Layout();
 }
 
@@ -74,7 +79,63 @@ void CPagePane::ShowPage(ManPage const& page) {
 
 void CPagePane::ShowText(PCWSTR markdown) {
 	m_View.SetText(markdown);
+	FillSections();
 	UpdateMatches();
+}
+
+void CPagePane::FillSections() {
+	// the page's title (the first level: shown at the top of the page) and its sections, the subsections indented
+	m_Sections.ResetContent();
+	MDVHEADING heading;
+	int sections = 0;
+	for (int i = 0; i < m_View.GetHeadingCount(); i++) {
+		if (!m_View.GetHeading(i, heading))
+			continue;
+		if (heading.level >= 2)
+			sections++;
+		std::wstring text(4 * std::max(0, heading.level - 2), L' ');
+		text += heading.pszText;
+		m_Sections.SetItemData(m_Sections.AddString(text.c_str()), i);
+	}
+	m_Sections.SetCurSel(m_Sections.GetCount() > 0 ? 0 : -1);
+	// (no sections: the start page, the results of a search)
+	m_Sections.ShowWindow(sections > 0 ? SW_SHOWNOACTIVATE : SW_HIDE);
+}
+
+// the section the top of the view is in: the last one listed at or before the heading there
+void CPagePane::SyncSection(int heading) {
+	if (m_Sections.GetDroppedState())
+		return;
+	int sel = m_Sections.GetCount() > 0 ? 0 : -1;     // (above the first heading: the title)
+	for (int i = 0; i < m_Sections.GetCount() && (int)m_Sections.GetItemData(i) <= heading; i++)
+		sel = i;
+	if (m_Sections.GetCurSel() != sel)
+		m_Sections.SetCurSel(sel);
+}
+
+LRESULT CPagePane::OnScrolled(int, LPNMHDR hdr, BOOL&) {
+	SyncSection(reinterpret_cast<NMMDVSCROLL*>(hdr)->heading);
+	return 0;
+}
+
+LRESULT CPagePane::OnSectionChanged(WORD, WORD, HWND, BOOL&) {
+	// (also as the arrow keys move through the dropped list: the page follows)
+	if (int sel = m_Sections.GetCurSel(); sel >= 0)
+		m_View.ScrollToHeading((int)m_Sections.GetItemData(sel));
+	return 0;
+}
+
+LRESULT CPagePane::OnSectionsClosed(WORD, WORD, HWND, BOOL&) {
+	// on with reading
+	m_View.SetFocus();
+	return 0;
+}
+
+void CPagePane::FocusSections() {
+	if (!m_Sections.IsWindowVisible())
+		return;
+	m_Sections.SetFocus();
+	m_Sections.ShowDropDown(TRUE);
 }
 
 CString CPagePane::FindText() const {
@@ -85,31 +146,50 @@ CString CPagePane::FindText() const {
 
 void CPagePane::UpdateMatches() {
 	auto text = FindText();
+	m_MatchCount = 0;
 	if (text.IsEmpty()) {
 		m_View.HighlightAll(nullptr, 0);
 		m_Matches.Empty();
 	}
 	else {
-		int count = m_View.HighlightAll(text, 0);
+		int count = m_MatchCount = m_View.HighlightAll(text, m_FindFlags);
 		if (count == 0)
 			m_Matches = L"No matches";
 		else if (count == 1)
 			m_Matches = L"1 match";
 		else
 			m_Matches.Format(L"%d matches", count);
+		if (m_FindFlags & MDVFF_WHOLEWORD)
+			m_Matches += L", whole words";
+		if (m_FindFlags & MDVFF_MATCHCASE)
+			m_Matches += L", this case";
 	}
 	InvalidateRect(&m_MatchesRect);
 }
 
 LRESULT CPagePane::OnFindChanged(WORD, WORD, HWND, BOOL&) {
+	// find as you type (the text changed from SetFindText's: plain text again)
+	if (FindText() != m_FlagsText)
+		m_FindFlags = 0;
+	FindFromTop();
+	return 0;
+}
+
+// every match shaded, and the first one from the top selected
+void CPagePane::FindFromTop() {
 	UpdateMatches();
-	// find as you type: the first match from the top
 	auto text = FindText();
 	if (!text.IsEmpty()) {
 		m_View.ClearSelection();
-		m_View.Find(text, 0);
+		m_View.Find(text, m_FindFlags);
 	}
-	return 0;
+}
+
+void CPagePane::SetFindText(PCWSTR text, int flags) {
+	m_FindFlags = flags;
+	m_FlagsText = text;
+	m_Find.SetWindowText(text);
+	FindFromTop();
 }
 
 void CPagePane::FindNext(bool up) {
@@ -118,7 +198,7 @@ void CPagePane::FindNext(bool up) {
 		FocusFind();
 		return;
 	}
-	if (!m_View.Find(text, up ? MDVFF_UP : 0))
+	if (!m_View.Find(text, m_FindFlags | (up ? MDVFF_UP : 0)))
 		::MessageBeep(MB_OK);
 }
 
@@ -166,6 +246,9 @@ LRESULT CPagePane::OnContextMenu(int, LPNMHDR hdr, BOOL&) {
 
 	CMenu menu;
 	menu.CreatePopupMenu();
+	menu.AppendMenu(MF_STRING | (HistoryPos > 0 ? 0 : MF_GRAYED), ID_GO_BACK, L"&Back\tAlt+Left");
+	menu.AppendMenu(MF_STRING | (HistoryPos + 1 < (int)History.size() ? 0 : MF_GRAYED), ID_GO_FORWARD, L"For&ward\tAlt+Right");
+	menu.AppendMenu(MF_SEPARATOR);
 	if (man || web) {
 		menu.AppendMenu(MF_STRING, ID_LINK_OPEN, man ? L"&Open Link" : L"&Open Link in Browser");
 		menu.SetMenuDefaultItem(ID_LINK_OPEN);
@@ -178,7 +261,12 @@ LRESULT CPagePane::OnContextMenu(int, LPNMHDR hdr, BOOL&) {
 	menu.AppendMenu(MF_SEPARATOR);
 	menu.AppendMenu(MF_STRING, ID_EDIT_FIND, L"&Find in Page...	Ctrl+F");
 
-	switch (m_Host.TrackMenu(menu, nm->pt)) {
+	switch (auto cmd = m_Host.TrackMenu(menu, nm->pt)) {
+		case ID_GO_BACK:
+		case ID_GO_FORWARD:
+			// (the frame keeps the history)
+			GetTopLevelParent().SendMessage(WM_COMMAND, cmd);
+			break;
 		case ID_LINK_OPEN: m_Host.OnLinkClick(*this, url.c_str(), false); break;
 		case ID_LINK_OPENNEWTAB: m_Host.OnLinkClick(*this, url.c_str(), true); break;
 		case ID_EDIT_COPY: m_View.Copy(); break;

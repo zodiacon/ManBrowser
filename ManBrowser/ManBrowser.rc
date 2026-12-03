@@ -20,6 +20,8 @@ IDI_SELECTALL           ICON            "Res\\select-all.ico"
 IDI_FIND                ICON            "Res\\Find.ico"
 IDI_FINDNEXT            ICON            "Res\\Find-next.ico"
 IDI_FINDPREV            ICON            "Res\\Find-prev.ico"
+IDI_BACK                ICON            "Res\\Back.ico"
+IDI_FORWARD             ICON            "Res\\Forward.ico"
 
 /////////////////////////////////////////////////////////////////////////////
 // Menu
@@ -43,6 +45,8 @@ BEGIN
         MENUITEM "&Find in Page...\tCtrl+F",    ID_EDIT_FIND
         MENUITEM "Find &Next\tF3",              ID_EDIT_FINDNEXT
         MENUITEM "Find &Previous\tShift+F3",    ID_EDIT_FINDPREV
+        MENUITEM SEPARATOR
+        MENUITEM "&Search All Pages...\tCtrl+Shift+F", ID_EDIT_SEARCH
     END
     POPUP "&View"
     BEGIN
@@ -59,6 +63,7 @@ BEGIN
         MENUITEM "&Forward\tAlt+Right",         ID_GO_FORWARD
         MENUITEM SEPARATOR
         MENUITEM "Filter &Index\tCtrl+L",       ID_GO_INDEX
+        MENUITEM "&Section...\tCtrl+G",         ID_GO_SECTION
     END
     POPUP "&Options"
     BEGIN
@@ -99,6 +104,20 @@ BEGIN
     DEFPUSHBUTTON   "OK",IDOK,203,149,50,14
 END
 
+IDD_SEARCH DIALOGEX 0, 0, 262, 98
+STYLE DS_SETFONT | DS_MODALFRAME | DS_FIXEDSYS | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Search All Pages"
+FONT 9, "Segoe UI", 400, 0, 0x1
+BEGIN
+    LTEXT           "&Find:",IDC_STATIC,7,9,30,8
+    EDITTEXT        IDC_SEARCH,38,7,217,14,ES_AUTOHSCROLL
+    CONTROL         "&Whole words",IDC_WHOLEWORDS,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,38,27,100,10
+    CONTROL         "&Case insensitive",IDC_IGNORECASE,"Button",BS_AUTOCHECKBOX | WS_TABSTOP,38,40,100,10
+    LTEXT           "A page must have all the words. Put ""a phrase"" in quotes; with whole words, end a word with * for the words that start with it (sock*).",IDC_STATIC,38,55,217,18
+    DEFPUSHBUTTON   "Search",IDOK,151,77,50,14
+    PUSHBUTTON      "Cancel",IDCANCEL,205,77,50,14
+END
+
 /////////////////////////////////////////////////////////////////////////////
 // Accelerators
 
@@ -109,6 +128,8 @@ BEGIN
     "W",            ID_FILE_CLOSETAB,       VIRTKEY, CONTROL, NOINVERT
     VK_F4,          ID_FILE_CLOSETAB,       VIRTKEY, CONTROL, NOINVERT
     "F",            ID_EDIT_FIND,           VIRTKEY, CONTROL, NOINVERT
+    "F",            ID_EDIT_SEARCH,         VIRTKEY, SHIFT, CONTROL, NOINVERT
+    "G",            ID_GO_SECTION,          VIRTKEY, CONTROL, NOINVERT
     VK_F3,          ID_EDIT_FINDNEXT,       VIRTKEY, NOINVERT
     VK_F3,          ID_EDIT_FINDPREV,       VIRTKEY, SHIFT, NOINVERT
     VK_LEFT,        ID_GO_BACK,             VIRTKEY, ALT, NOINVERT
@@ -179,7 +200,11 @@ BEGIN
     ID_EDIT_FIND            "Find text in the page\nFind in Page (Ctrl+F)"
     ID_EDIT_FINDNEXT        "Find the next match\nFind Next (F3)"
     ID_EDIT_FINDPREV        "Find the previous match\nFind Previous (Shift+F3)"
+    ID_EDIT_SEARCH          "Search the text of all the pages (the results in a new tab)\nSearch All Pages (Ctrl+Shift+F)"
+    ID_GO_SECTION           "Go to a section of the page\nSection (Ctrl+G)"
     ID_VIEW_TOOLBAR         "Show or hide the toolbar\nToolbar"
+    ID_GO_BACK              "Go back to the previous page of the tab\nBack (Alt+Left)"
+    ID_GO_FORWARD           "Go forward to the next page of the tab\nForward (Alt+Right)"
     ID_VIEW_STATUS_BAR      "Show or hide the status bar\nStatus Bar"
     ID_OPTIONS_FONT         "Choose the font of the pages' text\nFont"
     ID_OPTIONS_DARKMODE     "Switch between the dark and the light mode\nDark Mode"
