@@ -3,6 +3,22 @@
 A Windows browser for Linux man pages: a C++/WTL app that reads the pages as Markdown from a SQLite database built
 on Linux.
 
+## Quick start
+
+1. Download `ManBrowser.zip` from the latest [release](https://github.com/zodiacon/ManBrowser/releases) and unzip it
+   into a folder: `ManBrowser.exe` and `mandb.sqlite` go together.
+2. Run `ManBrowser.exe`. Type a name in the filter box at the top of the index (Ctrl+L) and press Enter for the first
+   match, or click a page in the tree.
+3. Click a link such as **fork**(2) to follow it; Ctrl+click opens it in a new tab. Alt+Left and Alt+Right go back and
+   forward.
+4. Ctrl+F finds in the page, Ctrl+Shift+F searches the text of every page, and Ctrl+G jumps to one of the page's
+   sections.
+
+From a command prompt, `ManBrowser fork`, `ManBrowser 2 open` or `ManBrowser printf(3)` opens pages directly (see
+[Command line](#command-line)).
+
+## Features
+
 - **Index** (left): a tree with a node per section (1 User Commands, 2 System Calls, ...) holding its pages and
   aliases, with a filter box (Ctrl+L; Enter opens the first match). The filter and the open sections come back the next
   time.
