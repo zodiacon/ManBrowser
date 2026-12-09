@@ -240,10 +240,11 @@ void CIndexPane::Populate(Group& g) {
 	tvis.hParent = g.Item;
 	tvis.hInsertAfter = TVI_LAST;
 	tvis.item.mask = TVIF_TEXT | TVIF_PARAM | TVIF_IMAGE | TVIF_SELECTEDIMAGE;
-	tvis.item.iImage = tvis.item.iSelectedImage = SectionIcons::TreeNone;   // (the icon is the group's)
 	std::wstring text;
 	for (int i : g.Shown) {
 		auto const& e = m_Entries[i];
+		int image = SectionIcons::Image(e.Kind);      // (a name without a kind has none: its group has its section's)
+		tvis.item.iImage = tvis.item.iSelectedImage = image < 0 ? SectionIcons::TreeNone : image;
 		text = e.Name;
 		if (e.Section.size() > 1)       // 3p, 1ssl, 2const: the section isn't just the chapter
 			text += L" (" + e.Section + L")";

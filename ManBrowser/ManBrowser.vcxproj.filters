@@ -73,6 +73,57 @@
     <Image Include="Res\number-8.ico">
       <Filter>Icons</Filter>
     </Image>
+    <Image Include="Res\function.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\struct.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\enum.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\constant.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\Macro.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\unknown.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\help.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\command.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\file.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\license.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\character.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\boot.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\key.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\network.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\language.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\kernel.ico">
+      <Filter>Icons</Filter>
+    </Image>
+    <Image Include="Res\reference.ico">
+      <Filter>Icons</Filter>
+    </Image>
     <Image Include="Res\select-all.ico">
       <Filter>Icons</Filter>
     </Image>

@@ -138,6 +138,23 @@
     <Image Include="Res\number-6.ico" />
     <Image Include="Res\number-7.ico" />
     <Image Include="Res\number-8.ico" />
+    <Image Include="Res\function.ico" />
+    <Image Include="Res\struct.ico" />
+    <Image Include="Res\enum.ico" />
+    <Image Include="Res\constant.ico" />
+    <Image Include="Res\Macro.ico" />
+    <Image Include="Res\unknown.ico" />
+    <Image Include="Res\help.ico" />
+    <Image Include="Res\command.ico" />
+    <Image Include="Res\file.ico" />
+    <Image Include="Res\license.ico" />
+    <Image Include="Res\character.ico" />
+    <Image Include="Res\boot.ico" />
+    <Image Include="Res\key.ico" />
+    <Image Include="Res\network.ico" />
+    <Image Include="Res\language.ico" />
+    <Image Include="Res\kernel.ico" />
+    <Image Include="Res\reference.ico" />
   </ItemGroup>
   <ItemGroup>
     <Manifest Include="ManBrowser.manifest" />

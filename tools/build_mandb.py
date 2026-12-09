@@ -25,9 +25,13 @@ Cross references such as **fork**(2) become links of the form
 [**fork**(2)](man:fork(2)); the viewer resolves them through the `names` view.
 
 Database (SQLite, FTS5):
-  pages(id, name, section, chapter, title, summary, package, source, format, markdown)
-  aliases(name, section, page_id)   -- .so stubs, symlinks, extra NAME entries
+  pages(id, name, section, chapter, title, summary, package, source, format, markdown, kind)
+  aliases(name, section, page_id, kind)   -- .so stubs, symlinks, extra NAME entries
   names                             -- view: pages + aliases, for lookups
+
+kind: what a name of sections 2 and 3 is (function, macro, struct, enum, type, constant, variable, unimplemented), from
+its page's synopsis; what a page of section 7 is about (license, charset, boot, crypto, network, language, kernel,
+reference); faq for a page of questions in any section (entry_kind); NULL for the others.
   pages_fts                         -- FTS5 over name, summary, markdown
   meta(key, value)
 """
@@ -48,7 +52,7 @@ import time
 import unicodedata
 from concurrent.futures import ProcessPoolExecutor
 
-VERSION = "1.0"
+VERSION = "1.1"
 COMPRESSION = ('.gz', '.bz2', '.xz', '.lzma', '.zst', '.Z')
 
 # --------------------------------------------------------------------------
@@ -529,6 +533,144 @@ def parse_name_text(text):
         names = [n.strip().strip('*`') for n in parts[0].split(',')]
         return [n for n in names if n], parts[1].strip()
     return [], t
+
+
+def synopsis_text(markdown):
+    """A page's SYNOPSIS (or SYNOPSIS AND DESCRIPTION) as plain text, up to its feature test macros: code blocks as
+    they are, the rest without links, emphasis and escapes."""
+    m = re.search(r'^#* *SYNOPSIS[A-Z ]*\n(.*?)(?=^#{1,3} |^[A-Z][A-Z ]+$|\Z)', markdown, re.S | re.M)
+    if not m:
+        return ''
+    parts = m.group(1).split('Feature Test Macro')[0].split('```')
+    for i in range(0, len(parts), 2):       # outside the fences
+        t = re.sub(r'\[([^]]*)\]\([^)]*\)', r'\1', parts[i])
+        t = re.sub(r'\*', '', t)
+        parts[i] = re.sub(r'\\(.)', r'\1', t)
+    return '\n'.join(parts)
+
+
+NO_KIND = re.compile(r'\d(perl|pm|am|attr|readline|head)')   # modules, attributes, headers
+
+
+CAPITALS = re.compile(r'[A-Z][A-Z0-9]*(_[A-Z0-9]+)+|[A-Z]{2,}')    # FD_SET, SD_EVENT_ON, MAX
+
+
+# What the pages of section 7 are about, from the start of their summary (a few by their names): the first that
+# matches. The rest are reference.
+OVERVIEW_TOPICS = [
+    ('license', lambda n, s, su: re.search(r'\blicen[cs]e\b|\bfunding\b', su, re.I)),
+    ('charset', lambda n, s, su: re.search(r'character set|\bunicode\b|special characters', su, re.I)),
+    ('boot', lambda n, s, su: n.startswith('dracut.') or re.search(r'\bboot|kernel command line', su, re.I)),
+    # OpenSSL's pages, keys and authentication
+    ('crypto', lambda n, s, su: s == '7ssl' or re.search(r'keyrings?$', n) or n in ('gnupg', 'PAM')),
+    ('network', lambda n, s, su: not n.startswith('qemu-') and re.search(
+        r'protocol|\bsockets?\b|address famil|network device|routing|\bARP\b|\bICMP\b|AF_NETLINK|VSOCK|X\.25|'
+        r'service curve|packet interface|hostname resolution', su, re.I)),
+    # languages and syntaxes (not the references that mention a language: cmake-commands' "CMake Language Command
+    # Reference")
+    ('language', lambda n, s, su: re.search(
+        r'syntax|^[\w ]*\blanguage( reference)?$|language reference for|formatting language|markup language|'
+        r'regular expressions|globbing|operator precedence|generator expressions|search patterns|'
+        r'revisions and ranges|time and date specifications|uniform resource identifier|mail addressing|'
+        r'version number format', su, re.I)),
+    # the kernel's and the C library's facilities (gitnamespaces is Git's; the QEMU references' summaries list their
+    # chapters, sockets and devices among them)
+    ('kernel', lambda n, s, su: not re.match(r'git|qemu-', n) and re.search(
+        r'\bkernel\b|I/O event notification|namespaces?\b|capabilities|control groups|filesystem events|futex|'
+        r'user-space locking|signals|scheduling|virtual ELF|io_uring|asynchronous I/O|access-control|confine|'
+        r'processor and memory|Non-Uniform Memory|Memory Protection|SPU filesystem|extended attributes|inode|'
+        r'pathname is resolved|symbolic link|pipes|named pipe|pseudoterminal|message queues|semaphores|'
+        r'shared memory|interprocess|timers|process identifiers|eBPF|device management|Hardware Database|'
+        r'randomness|POSIX threads|Threads Library|dynamic linker|terminal driver', su, re.I)),
+]
+
+
+def overview_topic(name, section, summary):
+    su = summary[:80]       # (some summaries go on with the page's contents: qemu-qmp-ref's, cmake-variables')
+    for topic, matches in OVERVIEW_TOPICS:
+        if matches(name, section, su):
+            return topic
+    return 'reference'
+
+
+def entry_kind(name, section, page_name, page_section, markdown, summary=''):
+    """What a name is, for the viewer's icons: faq (a page of questions and answers, in any section); in sections 2 and
+    3, function, macro (one that takes arguments), struct (or union), enum, type (another typedef), constant, variable
+    or unimplemented (a system call Linux doesn't have); in section 7, what its page is about (overview_topic):
+    license, charset, boot, crypto, network, language, kernel or reference; None for the rest: other sections,
+    overviews and modules of sections 2 and 3. The name is its page's own or an alias of it; summary is the page's.
+
+    In sections 2 and 3, in order:
+      * its declaration in its page's synopsis: WEOF, a #define on a 3type page, is a constant;
+      * its section (or its page's, if its own is a bare number): 2type and 3type are types, 2const and 3const
+        constants;
+      * **name**() in the page's text (man-pages writes functions so): a function;
+      * a name in capitals (SD_EVENT_ON, F_SETLK): a constant;
+      * else the kind of its page's own name.
+    A function is a macro if #define declares it, if its name is in capitals (FD_SET) or if the text calls it one
+    ("The **assert**() macro")."""
+    if re.search(r'faq', page_name, re.I) or re.search(r'frequently asked questions', summary, re.I):
+        return 'faq'
+    if section[:1] == '7':
+        if page_section[:1] != '7':     # sigevent(7), an alias of sigevent(3type): the page's kind
+            return entry_kind(page_name, page_section, page_name, page_section, markdown, summary)
+        return overview_topic(page_name, section, summary)
+    if section[:1] not in ('2', '3'):
+        return None
+    sec = section if len(section) > 1 else page_section
+    if NO_KIND.fullmatch(sec):
+        return None
+    if re.search(r'\bunimplemented system calls\b', summary, re.I):
+        return 'unimplemented'
+    kind = declared_kind(name, synopsis_text(markdown))
+    if not kind:
+        if 'type' in sec[1:]:
+            return 'type'
+        if 'const' in sec[1:]:
+            return 'constant'
+        if re.search(r'\*\*' + re.escape(md_escape(name)) + r'\*\*\(\)', markdown):
+            kind = 'function'
+    if kind == 'function':
+        m = re.escape(md_escape(name))
+        if CAPITALS.fullmatch(name) or re.search(
+                r'\*\*' + m + r'\*\*(\(\))?\s+macros?\b|\bmacros?\s+\*\*' + m + r'\*\*', markdown):
+            return 'macro'
+    if kind:
+        return kind
+    if CAPITALS.fullmatch(name):
+        return 'constant'
+    if name != page_name:
+        return entry_kind(page_name, page_section, page_name, page_section, markdown, summary)
+    return None
+
+
+def declared_kind(name, synopsis):
+    """How a synopsis declares a name: see entry_kind. None if it doesn't."""
+    n = re.escape(name)
+    s = synopsis
+    if re.search(r'#\s*define\s+' + n + r'\(', s):
+        return 'macro'
+    if re.search(r'#\s*define\s+' + n + r'\b', s):
+        return 'constant'
+    m = re.search(r'\b(struct|union|enum)\s+' + n + r'\s*\{', s)
+    if m:
+        return 'enum' if m.group(1) == 'enum' else 'struct'
+    m = re.search(r'\}\s*' + n + r'\s*;', s)        # typedef struct { ... } div_t;
+    if m:
+        opened = re.findall(r'\btypedef\s+(struct|union|enum)\b', s[:m.start()])
+        if opened:
+            return 'enum' if opened[-1] == 'enum' else 'struct'
+    m = re.search(r'\btypedef\b([^;{}]*)\b' + n + r'\s*;', s)
+    if m:
+        return 'enum' if re.search(r'\benum\b', m.group(1)) else 'type'
+    # a call, but not a reference such as open(2)
+    if re.search(r'(^|[\s*])' + n + r'\s*\((?!\d\w*\))', s, re.M) or re.search(r'syscall\(\s*SYS_' + n + r'\b', s):
+        return 'function'
+    if re.search(r'\bextern\b[^;(]*\b' + n + r'\b[^;(]*;', s):
+        return 'variable'
+    if re.search(r'^\s*' + n + r'\s*$', s, re.M):     # alone on its line: INFINITY
+        return 'constant'
+    return None
 
 
 def title_lines(name, section, th):
@@ -1432,18 +1574,22 @@ CREATE TABLE pages(
     source   TEXT,               -- path of the source file
     format   TEXT,               -- man, mdoc, or text (groff fallback)
     markdown TEXT NOT NULL,
+    kind     TEXT,               -- function, macro, struct, enum, type, constant, variable, unimplemented, faq;
+                                 -- in section 7 license, charset, boot, crypto, network, language, kernel,
+                                 -- reference (entry_kind); NULL: none of those
     UNIQUE(name, section));
 CREATE INDEX pages_name ON pages(name COLLATE NOCASE);
 CREATE TABLE aliases(
     name    TEXT NOT NULL,
     section TEXT NOT NULL,
     page_id INTEGER NOT NULL REFERENCES pages(id),
+    kind    TEXT,               -- as pages.kind, for this name
     PRIMARY KEY(name, section)) WITHOUT ROWID;
 CREATE INDEX aliases_name ON aliases(name COLLATE NOCASE);
 CREATE VIEW names AS
-    SELECT name, section, id AS page_id, 0 AS is_alias FROM pages
+    SELECT name, section, id AS page_id, 0 AS is_alias, kind FROM pages
     UNION ALL
-    SELECT name, section, page_id, 1 FROM aliases;
+    SELECT name, section, page_id, 1, kind FROM aliases;
 CREATE VIRTUAL TABLE pages_fts USING fts5(
     name, summary, markdown,
     content='pages', content_rowid='id',
@@ -1517,11 +1663,13 @@ def main():
         os.remove(tmp)
     db = sqlite3.connect(tmp)
     db.executescript(SCHEMA)
-    by_real, by_key = {}, {}
+    by_real, by_key, by_id = {}, {}, {}
     for pid, r in enumerate(pages, 1):
-        db.execute('INSERT INTO pages VALUES (?,?,?,?,?,?,?,?,?,?)', (
+        db.execute('INSERT INTO pages VALUES (?,?,?,?,?,?,?,?,?,?,?)', (
             pid, r['name'], r['section'], r['section'][0], r['title'], r['summary'],
-            owners.get(r['path']), r['path'], r['format'], r['markdown']))
+            owners.get(r['path']), r['path'], r['format'], r['markdown'],
+            entry_kind(r['name'], r['section'], r['name'], r['section'], r['markdown'], r['summary'] or '')))
+        by_id[pid] = r
         by_real[os.path.realpath(r['path'])] = pid
         by_key[(r['name'], r['section'])] = pid
         if args.dump_md:
@@ -1556,16 +1704,22 @@ def main():
             alias_rows.append((nm, sec, pid))
         else:
             unresolved += 1
+
+    def add_alias(nm, sec, pid):
+        r = by_id[pid]
+        db.execute('INSERT OR IGNORE INTO aliases VALUES (?,?,?,?)', (
+            nm, sec, pid, entry_kind(nm, sec, r['name'], r['section'], r['markdown'], r['summary'] or '')))
+
     for nm, sec, pid in alias_rows:
         if (nm, sec) not in by_key:
-            db.execute('INSERT OR IGNORE INTO aliases VALUES (?,?,?)', (nm, sec, pid))
+            add_alias(nm, sec, pid)
     # names listed in a page's NAME section (whatis entries)
     for r in pages:
         pid = by_key[(r['name'], r['section'])]
         for nm in r['names']:
             if nm != r['name'] and re.fullmatch(r'[\w.:+@-]{1,80}', nm) \
                     and (nm, r['section']) not in by_key:
-                db.execute('INSERT OR IGNORE INTO aliases VALUES (?,?,?)', (nm, r['section'], pid))
+                add_alias(nm, r['section'], pid)
 
     db.execute("INSERT INTO pages_fts(pages_fts) VALUES('rebuild')")
     n_alias = db.execute('SELECT count(*) FROM aliases').fetchone()[0]

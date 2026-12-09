@@ -198,6 +198,7 @@ bool ManDatabase::Open(PCWSTR path, std::wstring& error) {
 		sqlite3_close(db);
 		return false;
 	}
+	m_HasKind = (bool)Statement(db, "SELECT kind FROM names LIMIT 0");
 	sqlite3_create_function_v2(db, "mb_find", 3, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr, SqlFind, nullptr, nullptr, nullptr);
 	sqlite3_create_function_v2(db, "mb_snippet", 3, SQLITE_UTF8 | SQLITE_DETERMINISTIC, nullptr, SqlSnippet, nullptr, nullptr, nullptr);
 	m_Db = db;
@@ -210,19 +211,47 @@ void ManDatabase::Close() {
 		sqlite3_close(m_Db);
 		m_Db = nullptr;
 		m_Path.clear();
+		m_HasKind = false;
+	}
+}
+
+namespace {
+	// the kind column's, else (NULL, or a database before kinds) the section's: commands in 1 and 8, file formats in 5,
+	// references in 7
+	EntryKind ParseKind(std::wstring_view kind, std::wstring_view section) {
+		static constexpr std::pair<std::wstring_view, EntryKind> kinds[] = {
+			{ L"function", EntryKind::Function }, { L"macro", EntryKind::Macro }, { L"struct", EntryKind::Struct },
+			{ L"enum", EntryKind::Enum }, { L"type", EntryKind::Type }, { L"constant", EntryKind::Constant },
+			{ L"variable", EntryKind::Variable }, { L"unimplemented", EntryKind::Unimplemented }, { L"faq", EntryKind::Faq },
+			{ L"license", EntryKind::License }, { L"charset", EntryKind::Charset }, { L"boot", EntryKind::Boot },
+			{ L"crypto", EntryKind::Crypto }, { L"network", EntryKind::Network }, { L"language", EntryKind::Language },
+			{ L"kernel", EntryKind::Kernel }, { L"reference", EntryKind::Reference },
+		};
+		for (auto const& [name, value] : kinds)
+			if (kind == name)
+				return value;
+		switch (section.empty() ? L'\0' : section[0]) {
+			case L'1':
+			case L'8': return EntryKind::Command;
+			case L'5': return EntryKind::FileFormat;
+			case L'7': return EntryKind::Reference;
+		}
+		return EntryKind::None;
 	}
 }
 
 std::vector<ManEntry> ManDatabase::LoadEntries() const {
 	std::vector<ManEntry> entries;
-	Statement stmt(m_Db, "SELECT name, section, page_id, is_alias FROM names");
+	Statement stmt(m_Db, m_HasKind ? "SELECT name, section, page_id, is_alias, kind FROM names"
+		: "SELECT name, section, page_id, is_alias, NULL FROM names");
 	while (stmt.Step())
-		entries.push_back({ stmt.Text(0), stmt.Text(1), stmt.Int(2), stmt.Int(3) != 0 });
+		entries.push_back({ stmt.Text(0), stmt.Text(1), stmt.Int(2), stmt.Int(3) != 0, ParseKind(stmt.Text(4), stmt.Text(1)) });
 	return entries;
 }
 
 std::optional<ManPage> ManDatabase::GetPage(int id) const {
-	Statement stmt(m_Db, "SELECT name, section, summary, package, markdown FROM pages WHERE id = ?1");
+	Statement stmt(m_Db, m_HasKind ? "SELECT name, section, summary, package, markdown, kind FROM pages WHERE id = ?1"
+		: "SELECT name, section, summary, package, markdown, NULL FROM pages WHERE id = ?1");
 	stmt.Bind(1, id);
 	if (!stmt.Step())
 		return {};
@@ -233,6 +262,7 @@ std::optional<ManPage> ManDatabase::GetPage(int id) const {
 	page.Summary = stmt.Text(2);
 	page.Package = stmt.Text(3);
 	page.Markdown = stmt.Text(4);
+	page.Kind = ParseKind(stmt.Text(5), page.Section);
 	return page;
 }
 

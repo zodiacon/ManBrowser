@@ -42,7 +42,7 @@ Table tests need groff and some tests need installed pages (fork(2), ascii(7)); 
 
 **Settings** live in `AppSettings.h` (WTLHelper's `Settings` macros, persisted under `HKCU\SOFTWARE\ScorpioSoftware\ManBrowser`). A new setting needs both a `SETTING`/`SETTING_STRING` entry and a `DEF_SETTING`. Favorites, recent pages and open tabs are stored by name and section (not page id) so they survive a rebuilt database.
 
-**Resources:** icons for the menus, toolbar and sections 1–8 are in `ManBrowser/Res` (`SectionIcons.h` maps sections to them).
+**Resources:** icons for the menus, toolbar, sections 1–8 and the kinds of names are in `ManBrowser/Res`. `SectionIcons.h` maps sections and kinds (`EntryKind`, from the database's `kind` column, which the converter's `entry_kind` computes) to one image list shared by the index and the tabs. The app reads databases without `kind` too (`ManDatabase::m_HasKind`).
 
 WTLHelper has its own `WTLHelper/CLAUDE.md`; it's shared with other apps, so changes there affect them too.
 

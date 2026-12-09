@@ -21,6 +21,23 @@
 #define IDI_NUMBER6                 214
 #define IDI_NUMBER7                 215
 #define IDI_NUMBER8                 216
+#define IDI_FUNCTION                217
+#define IDI_STRUCT                  218
+#define IDI_ENUM                    219
+#define IDI_CONSTANT                220
+#define IDI_MACRO                   221
+#define IDI_UNKNOWN                 222
+#define IDI_HELP                    223
+#define IDI_COMMAND                 224
+#define IDI_FILE                    225
+#define IDI_LICENSE                 226
+#define IDI_CHARACTER               227
+#define IDI_BOOT                    228
+#define IDI_KEY                     229
+#define IDI_NETWORK                 230
+#define IDI_LANGUAGE                231
+#define IDI_KERNEL                  232
+#define IDI_REFERENCE               233
 
 #define IDC_FILTER                  1001
 #define IDC_TREE                    1002
@@ -77,7 +94,7 @@
 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE    217
+#define _APS_NEXT_RESOURCE_VALUE    234
 #define _APS_NEXT_COMMAND_VALUE     32800
 #define _APS_NEXT_CONTROL_VALUE     1019
 #define _APS_NEXT_SYMED_VALUE       101

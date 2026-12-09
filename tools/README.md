@@ -36,11 +36,18 @@ distro first (and run `unminimize` on minimized images, which strip man pages).
 
 | Object      | Contents |
 |-------------|----------|
-| `pages`     | `id, name, section, chapter, title, summary, package, source, format, markdown` |
-| `aliases`   | `name, section, page_id`: `.so` stubs, symlinks, extra names from NAME sections |
-| `names`     | view over pages + aliases (`is_alias` = 0 or 1) |
+| `pages`     | `id, name, section, chapter, title, summary, package, source, format, markdown, kind` |
+| `aliases`   | `name, section, page_id, kind`: `.so` stubs, symlinks, extra names from NAME sections |
+| `names`     | view over pages + aliases (`is_alias` = 0 or 1, `kind`) |
 | `pages_fts` | FTS5 over `name, summary, markdown` (external content = `pages`) |
 | `meta`      | build information |
+
+`kind` (since 1.1) is what a name of sections 2 and 3 is: `function`, `macro` (one that takes arguments: `FD_SET`,
+`assert`), `struct` (or union), `enum`, `type` (another typedef), `constant`, `variable` or `unimplemented` (the system
+calls of unimplemented(2)); what a page of section 7 is about: `crypto`, `network`, `charset`, `language`, `kernel`,
+`boot`, `license` or `reference` (`overview_topic`, from the start of its summary); `faq` for a page of questions and
+answers in any section; NULL for the rest: other sections, the overview pages and modules of sections 2 and 3. `entry_kind` works it out from the name's declaration in its page's synopsis, then the
+section (`2type`, `3const`, ...), then `**name**()` in the text; ManBrowser shows it as an icon.
 
 Cross references in the Markdown are links of the form `man:NAME(SECTION)`,
 for example `[**fork**(2)](man:fork(2))`. Resolve one with:

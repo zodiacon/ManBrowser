@@ -5,11 +5,38 @@
 
 struct sqlite3;
 
+// what a name of sections 2 and 3 is, what a page of section 7 is about, or a page of questions in any section (the
+// database's kind column; build_mandb.py's entry_kind)
+enum class EntryKind : uint8_t {
+	None,           // another section, an overview, a module; or a database built before kinds
+	Function,
+	Macro,          // one that takes arguments (FD_SET, assert); the others are constants
+	Struct,         // or a union
+	Enum,
+	Type,           // another typedef
+	Constant,
+	Variable,
+	Unimplemented,  // a system call Linux doesn't have (unimplemented(2))
+	Faq,            // questions and answers (gitfaq(7))
+	Command,        // a name of sections 1 and 8 (from the section: not in the database)
+	FileFormat,     // a name of section 5 (likewise)
+	// what a page of section 7 is about
+	License,
+	Charset,
+	Boot,
+	Crypto,         // OpenSSL's pages, keys and authentication
+	Network,
+	Language,       // languages and syntaxes
+	Kernel,         // the kernel's and the C library's facilities
+	Reference,      // the rest (and section 7 in a database before kinds)
+};
+
 struct ManEntry {           // a name in the index: a page, or an alias of one
 	std::wstring Name;
 	std::wstring Section;   // "2", "3p", "1ssl", ...
 	int PageId;
 	bool IsAlias;
+	EntryKind Kind;
 };
 
 struct ManPage {
@@ -19,6 +46,7 @@ struct ManPage {
 	std::wstring Summary;
 	std::wstring Package;
 	std::wstring Markdown;
+	EntryKind Kind{};       // the page's own name's
 };
 
 struct SearchHit {
@@ -77,6 +105,7 @@ public:
 private:
 	sqlite3* m_Db{ nullptr };
 	std::wstring m_Path;
+	bool m_HasKind{ false };    // the database has the kind column (build_mandb.py 1.1 and later)
 };
 
 std::wstring Utf8ToWide(std::string_view text);

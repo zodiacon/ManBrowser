@@ -27,7 +27,17 @@ From a command prompt, `ManBrowser fork`, `ManBrowser 2 open` or `ManBrowser pri
   or the link's menu opens it in a new tab, as do Ctrl+click, middle click, Ctrl+Enter and the menu in the index. Ctrl+T, Ctrl+W
   and Ctrl+Tab open, close and switch tabs; the open tabs come back the next time.
 - Sections 1 to 8 have an icon (`ManBrowser/Res/number-N.ico`), shown by their nodes in the index and by the tabs of
-  their pages.
+  their pages. The names of sections 2 and 3 have the icon of what they are: a function, a macro that takes arguments,
+  a struct (or another type), an enum, a constant or a system call Linux doesn't implement (`function.ico`,
+  `Macro.ico`, `struct.ico`, `enum.ico`, `constant.ico`, `unknown.ico`), and pages of questions and answers (`gitfaq(7)`)
+  have `help.ico`, in the index and on the tabs of their pages; `open(2)` is a function, `FD_SET(3)` a macro,
+  `open_how(2type)` a struct. The commands of sections 1 and 8 have `command.ico`, and the file formats of section 5
+  `file.ico`. The pages of section 7 have the icon of what they are about: cryptography and keys (`key.ico`: OpenSSL's
+  pages, the keyrings), networking (`network.ico`), character sets (`character.ico`), languages and syntaxes
+  (`language.ico`: regex, roff), the kernel's facilities (`kernel.ico`), booting (`boot.ico`), licenses
+  (`license.ico`), and `reference.ico` for the rest. A database built before ManBrowser knew the kinds (before 1.1 of
+  `build_mandb.py`) has the commands', the file formats' and `reference.ico` for section 7, and section icons for the
+  rest.
 - **Search** (Edit > Search All Pages, Ctrl+Shift+F): a dialog for words to find in the text of every page, as whole
   words or anywhere in words, in any case or as typed. The results open in a new tab, best first, each with the text
   around the matches; every word must be in a page, "a phrase" in quotes, and (whole words) word* for words that start

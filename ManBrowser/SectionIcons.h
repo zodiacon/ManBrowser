@@ -1,11 +1,26 @@
 #pragma once
 
 #include "resource.h"
+#include "ManDatabase.h"
 
-// The icons of sections 1 to 8 (Res\number-N.ico): the index's groups and the tabs of pages show them. The other
-// sections (9, n, l) have none.
+// The icons of sections 1 to 8 (Res\number-N.ico) and of the kinds of names (Res\function.ico, Macro.ico, struct.ico,
+// enum.ico, constant.ico, unknown.ico for unimplemented system calls, help.ico for questions and answers, command.ico for
+// sections 1 and 8, file.ico for section 5; license.ico, character.ico, boot.ico, key.ico, network.ico, language.ico,
+// kernel.ico and reference.ico for what the pages of section 7 are about), in one image list: the index's groups show
+// the sections', its names their kinds', and the tabs their page's kind's, else its section's. The other kinds
+// (variables, the overviews of sections 2 and 3, the names of sections 4, 6 and 9) have none.
 namespace SectionIcons {
-	inline constexpr int Count = 8;
+	inline constexpr int Sections = 8;
+	// in the order of KindImage
+	inline constexpr UINT KindIcons[] = {
+		IDI_FUNCTION, IDI_STRUCT, IDI_ENUM, IDI_CONSTANT, IDI_MACRO, IDI_UNKNOWN, IDI_HELP, IDI_COMMAND, IDI_FILE,
+		IDI_LICENSE, IDI_CHARACTER, IDI_BOOT, IDI_KEY, IDI_NETWORK, IDI_LANGUAGE, IDI_KERNEL, IDI_REFERENCE };
+	enum KindImage {
+		FunctionImage = Sections, StructImage, EnumImage, ConstantImage, MacroImage, UnknownImage, HelpImage,
+		CommandImage, FileImage, LicenseImage, CharacterImage, BootImage, KeyImage, NetworkImage, LanguageImage,
+		KernelImage, ReferenceImage };
+	static_assert(ReferenceImage == Sections + _countof(KindIcons) - 1);
+	inline constexpr int Count = Sections + _countof(KindIcons);
 	// in a tree view, an index past the images (nothing is drawn; -1 would be I_IMAGECALLBACK)
 	inline constexpr int TreeNone = Count;
 
@@ -15,7 +30,8 @@ namespace SectionIcons {
 		images.Create(size, size, ILC_COLOR32 | ILC_MASK, Count, 0);
 		for (int i = 0; i < Count; i++) {
 			HICON hIcon = nullptr;
-			::LoadIconWithScaleDown(ModuleHelper::GetResourceInstance(), MAKEINTRESOURCE(IDI_NUMBER1 + i), size, size, &hIcon);
+			UINT id = i < Sections ? IDI_NUMBER1 + i : KindIcons[i - Sections];
+			::LoadIconWithScaleDown(ModuleHelper::GetResourceInstance(), MAKEINTRESOURCE(id), size, size, &hIcon);
 			images.AddIcon(hIcon);
 			if (hIcon)
 				::DestroyIcon(hIcon);
@@ -30,5 +46,36 @@ namespace SectionIcons {
 
 	inline int Image(std::wstring_view section) {
 		return section.empty() ? -1 : Image(section[0]);
+	}
+
+	// a kind's image, -1 if it has none. Types other than structs (typedefs) share the struct's.
+	inline int Image(EntryKind kind) {
+		switch (kind) {
+			case EntryKind::Function: return FunctionImage;
+			case EntryKind::Macro: return MacroImage;
+			case EntryKind::Struct:
+			case EntryKind::Type: return StructImage;
+			case EntryKind::Enum: return EnumImage;
+			case EntryKind::Constant: return ConstantImage;
+			case EntryKind::Unimplemented: return UnknownImage;
+			case EntryKind::Faq: return HelpImage;
+			case EntryKind::Command: return CommandImage;
+			case EntryKind::FileFormat: return FileImage;
+			case EntryKind::License: return LicenseImage;
+			case EntryKind::Charset: return CharacterImage;
+			case EntryKind::Boot: return BootImage;
+			case EntryKind::Crypto: return KeyImage;
+			case EntryKind::Network: return NetworkImage;
+			case EntryKind::Language: return LanguageImage;
+			case EntryKind::Kernel: return KernelImage;
+			case EntryKind::Reference: return ReferenceImage;
+		}
+		return -1;
+	}
+
+	// a page's: its kind's, else its section's
+	inline int Image(EntryKind kind, std::wstring_view section) {
+		int image = Image(kind);
+		return image >= 0 ? image : Image(section);
 	}
 }

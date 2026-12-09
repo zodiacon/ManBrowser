@@ -609,7 +609,7 @@ void CMainFrame::ShowPage(CPagePane& pane, int pageId, bool addToHistory) {
 		pane.Status += L"    [package: " + page->Package + L"]";
 	if (int i = TabIndexOf(pane); i >= 0) {
 		m_Tabs.SetPageTitle(i, title.c_str());
-		m_Tabs.SetPageImage(i, SectionIcons::Image(page->Section));
+		m_Tabs.SetPageImage(i, SectionIcons::Image(page->Kind, page->Section));
 	}
 	if (&pane == ActivePane())
 		UpdateActiveTab();
