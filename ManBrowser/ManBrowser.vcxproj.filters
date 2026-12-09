@@ -124,6 +124,9 @@
     <Image Include="Res\reference.ico">
       <Filter>Icons</Filter>
     </Image>
+    <Image Include="Res\Game.ico">
+      <Filter>Icons</Filter>
+    </Image>
     <Image Include="Res\select-all.ico">
       <Filter>Icons</Filter>
     </Image>

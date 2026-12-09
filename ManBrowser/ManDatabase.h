@@ -20,6 +20,7 @@ enum class EntryKind : uint8_t {
 	Faq,            // questions and answers (gitfaq(7))
 	Command,        // a name of sections 1 and 8 (from the section: not in the database)
 	FileFormat,     // a name of section 5 (likewise)
+	Game,           // a name of section 6 (likewise)
 	// what a page of section 7 is about
 	License,
 	Charset,

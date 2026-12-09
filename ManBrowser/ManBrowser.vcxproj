@@ -155,6 +155,7 @@
     <Image Include="Res\language.ico" />
     <Image Include="Res\kernel.ico" />
     <Image Include="Res\reference.ico" />
+    <Image Include="Res\Game.ico" />
   </ItemGroup>
   <ItemGroup>
     <Manifest Include="ManBrowser.manifest" />

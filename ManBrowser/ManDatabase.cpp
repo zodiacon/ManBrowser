@@ -217,7 +217,7 @@ void ManDatabase::Close() {
 
 namespace {
 	// the kind column's, else (NULL, or a database before kinds) the section's: commands in 1 and 8, file formats in 5,
-	// references in 7
+	// games in 6, references in 7
 	EntryKind ParseKind(std::wstring_view kind, std::wstring_view section) {
 		static constexpr std::pair<std::wstring_view, EntryKind> kinds[] = {
 			{ L"function", EntryKind::Function }, { L"macro", EntryKind::Macro }, { L"struct", EntryKind::Struct },
@@ -234,6 +234,7 @@ namespace {
 			case L'1':
 			case L'8': return EntryKind::Command;
 			case L'5': return EntryKind::FileFormat;
+			case L'6': return EntryKind::Game;
 			case L'7': return EntryKind::Reference;
 		}
 		return EntryKind::None;

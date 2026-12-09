@@ -38,6 +38,7 @@
 #define IDI_LANGUAGE                231
 #define IDI_KERNEL                  232
 #define IDI_REFERENCE               233
+#define IDI_GAME                    234
 
 #define IDC_FILTER                  1001
 #define IDC_TREE                    1002
@@ -94,7 +95,7 @@
 
 #ifdef APSTUDIO_INVOKED
 #ifndef APSTUDIO_READONLY_SYMBOLS
-#define _APS_NEXT_RESOURCE_VALUE    234
+#define _APS_NEXT_RESOURCE_VALUE    235
 #define _APS_NEXT_COMMAND_VALUE     32800
 #define _APS_NEXT_CONTROL_VALUE     1019
 #define _APS_NEXT_SYMED_VALUE       101

@@ -47,6 +47,7 @@ IDI_NETWORK             ICON            "Res\\network.ico"
 IDI_LANGUAGE            ICON            "Res\\language.ico"
 IDI_KERNEL              ICON            "Res\\kernel.ico"
 IDI_REFERENCE           ICON            "Res\\reference.ico"
+IDI_GAME                ICON            "Res\\Game.ico"
 
 /////////////////////////////////////////////////////////////////////////////
 // Menu
@@ -194,8 +195,8 @@ END
 // Version
 
 VS_VERSION_INFO VERSIONINFO
- FILEVERSION 0,1,0,0
- PRODUCTVERSION 0,1,0,0
+ FILEVERSION 0,2,0,0
+ PRODUCTVERSION 0,2,0,0
  FILEFLAGSMASK 0x3fL
 #ifdef _DEBUG
  FILEFLAGS 0x1L
@@ -212,12 +213,12 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "Pavel Yosifovich"
             VALUE "FileDescription", "A browser for Linux man pages"
-            VALUE "FileVersion", "0.1.0.0"
+            VALUE "FileVersion", "0.2.0.0"
             VALUE "InternalName", "ManBrowser"
             VALUE "LegalCopyright", "© 2026 Pavel Yosifovich"
             VALUE "OriginalFilename", "ManBrowser.exe"
             VALUE "ProductName", "ManBrowser"
-            VALUE "ProductVersion", "0.1.0.0"
+            VALUE "ProductVersion", "0.2.0.0"
         END
     END
     BLOCK "VarFileInfo"

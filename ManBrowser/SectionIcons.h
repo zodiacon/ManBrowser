@@ -5,21 +5,21 @@
 
 // The icons of sections 1 to 8 (Res\number-N.ico) and of the kinds of names (Res\function.ico, Macro.ico, struct.ico,
 // enum.ico, constant.ico, unknown.ico for unimplemented system calls, help.ico for questions and answers, command.ico for
-// sections 1 and 8, file.ico for section 5; license.ico, character.ico, boot.ico, key.ico, network.ico, language.ico,
+// sections 1 and 8, file.ico for section 5, Game.ico for section 6; license.ico, character.ico, boot.ico, key.ico, network.ico, language.ico,
 // kernel.ico and reference.ico for what the pages of section 7 are about), in one image list: the index's groups show
 // the sections', its names their kinds', and the tabs their page's kind's, else its section's. The other kinds
-// (variables, the overviews of sections 2 and 3, the names of sections 4, 6 and 9) have none.
+// (variables, the overviews of sections 2 and 3, the names of sections 4 and 9) have none.
 namespace SectionIcons {
 	inline constexpr int Sections = 8;
 	// in the order of KindImage
 	inline constexpr UINT KindIcons[] = {
 		IDI_FUNCTION, IDI_STRUCT, IDI_ENUM, IDI_CONSTANT, IDI_MACRO, IDI_UNKNOWN, IDI_HELP, IDI_COMMAND, IDI_FILE,
-		IDI_LICENSE, IDI_CHARACTER, IDI_BOOT, IDI_KEY, IDI_NETWORK, IDI_LANGUAGE, IDI_KERNEL, IDI_REFERENCE };
+		IDI_LICENSE, IDI_CHARACTER, IDI_BOOT, IDI_KEY, IDI_NETWORK, IDI_LANGUAGE, IDI_KERNEL, IDI_REFERENCE, IDI_GAME };
 	enum KindImage {
 		FunctionImage = Sections, StructImage, EnumImage, ConstantImage, MacroImage, UnknownImage, HelpImage,
 		CommandImage, FileImage, LicenseImage, CharacterImage, BootImage, KeyImage, NetworkImage, LanguageImage,
-		KernelImage, ReferenceImage };
-	static_assert(ReferenceImage == Sections + _countof(KindIcons) - 1);
+		KernelImage, ReferenceImage, GameImage };
+	static_assert(GameImage == Sections + _countof(KindIcons) - 1);
 	inline constexpr int Count = Sections + _countof(KindIcons);
 	// in a tree view, an index past the images (nothing is drawn; -1 would be I_IMAGECALLBACK)
 	inline constexpr int TreeNone = Count;
@@ -61,6 +61,7 @@ namespace SectionIcons {
 			case EntryKind::Faq: return HelpImage;
 			case EntryKind::Command: return CommandImage;
 			case EntryKind::FileFormat: return FileImage;
+			case EntryKind::Game: return GameImage;
 			case EntryKind::License: return LicenseImage;
 			case EntryKind::Charset: return CharacterImage;
 			case EntryKind::Boot: return BootImage;
